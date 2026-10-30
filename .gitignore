@@ -1,0 +1,12 @@
+data/
+jobs/*
+logs/*
+notebooks/*
+venv
+__pycache__/
+*.egg-info/
+build/
+dist/
+outputs/          
+.ipynb_checkpoints/
+.cache
