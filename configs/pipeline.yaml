@@ -1,0 +1,84 @@
+step: ???                               # select | download | encode | cleanup
+batch: ???                              # batch00 ... batch 27
+
+paths:
+  meta: ${oc.env:HOME}/data/meta        # metadata folder
+  scratch: ${oc.env:SCRATCH,/scratch-shared/${oc.env:USER}}/mrrate/${batch}
+                                        # raw data download location
+  selection: ${oc.env:HOME}/data/selection/${batch}.csv
+                                        # selected series, read by encode
+  embeddings: ${oc.env:HOME}/data/embeddings/${encoder.name}/${batch}.h5
+                                        # embeddings location
+  models: ${oc.env:HOME}/data/models    # encoder checkpoint
+
+hf:
+  repo: Forithmus/MR-RATE-atlas
+  workers: 8                            # parallel zip dowloads
+
+data:
+  n_studies: null                       # number of studies
+  splits: [train, validation, test]     # splits
+
+selection:
+  drop_spin: true                       # whether to drop spine mri scans
+  
+columns:                                # series metadata columns
+  contrast: "StudyDescription.fillna('').str.upper().str.contains('KONTRASTLI|ILA.{0,2}LI')"
+                                        # a study is a contrast study if any of its series matches.
+  is_3d: "MRAcquisitionType == '3D'"
+                                        # check if study is high-resolution/3D study
+  is_axial: "acquisition_plane == 'AXIAL'"
+                                        # check if acquisition plane is axial
+  swi_processed: "~SeriesDescription.fillna('').str.contains('(?i)(?:^|[^a-z])(?:pha|mip|min.?ip|mag)')"
+                                        # for SWI, we want the processed sequence,
+                                        # not phase / minIP / magnitude
+
+rule_defaults:
+  studies: all                          # all | contrast | non_contrast
+  where: null                           # extra filter on candidate series
+  prefer: [is_3d, is_axial]             # preference order
+  pick: first                           # pick lowerst SeriesNumber for ties
+
+slots:                                  # one series per slot/sequence type
+                                        # per study, the first rule whose 'studies' matches is used
+                                        # study is kept only if every required slot is filled
+  T1w:
+    required: true
+    rules:
+      - {modality: T1w, studies: non_contrast}
+      - {modality: T1w, studies: contrast, where: is_center_modality}
+  T2w:
+    required: true
+    rules: [{modality: T2w}]
+  FLAIR:
+    required: true
+    rules: [{modality: FLAIR}]
+  SWI:
+    required: false
+    rules:
+      - {modality: SWI, prefer: [swi_processed, is_3d, is_axial]}
+  T1wC:
+    required: false
+    rules:
+      - {modality: T1w, studies: contrast, where: "SeriesNumber > center_sn", prefer: [is_3d], pick: last}
+
+preprocess:
+  crop: [192, 192, 192]                 # nnFoundation patch size
+  crop_center: brain                    # brain | volume
+  norm_mask: pretrain                   # z-score: pretrain | nonzero | brain | none
+                                        # (nonzero bounding box of the full volume/ nonzero voxels /
+                                        # brain mask / all voxels of the crop)
+
+encoder:
+  name: nnfoundation_vit
+  checkpoint: MIC-DKFZ/nnfoundation_vit # HF repo or local .pth
+  batch_size: 2                         # volumes per forward pass
+  num_workers: 4                        # cpu workers reading zips
+  amp: true                             # bf16 autocast on GPU
+  dtype: float16                        # storage dtype in the HDF5 file
+  poolings: {global: 1, grid: 3}        # name: cells per axis --> (cells^3, embed_dim) per series
+
+hydra:
+  run:
+    dir: logs/pipeline/${batch}_${step}_${now:%Y%m%d-%H%M%S}
+                                        # hydra output dir
