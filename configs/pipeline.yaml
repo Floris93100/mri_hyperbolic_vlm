@@ -80,5 +80,5 @@ encoder:
 
 hydra:
   run:
-    dir: logs/pipeline/${batch}_${step}_${now:%Y%m%d-%H%M%S}
+    dir: output/pipeline/${batch}_${step}_${now:%Y%m%d-%H%M%S}
                                         # hydra output dir
