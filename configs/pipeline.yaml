@@ -1,82 +1,111 @@
 step: ???                               # select | download | encode | cleanup
 batch: ???                              # batch00 ... batch 27
+device: cuda                            # device to run pipeline on
 
 paths:
-  meta: ${oc.env:HOME}/data/meta        # metadata folder
-  scratch: ${oc.env:SCRATCH,/scratch-shared/${oc.env:USER}}/mrrate/${batch}
+  meta: ./data/meta                     # metadata folder
+  scratch: /scratch-shared/${oc.env:USER}/mrrate/${batch}
                                         # raw data download location
-  selection: ${oc.env:HOME}/data/selection/${batch}.csv
+  selection: ./data/selection/${batch}.csv
                                         # selected series, read by encode
-  embeddings: ${oc.env:HOME}/data/embeddings/${encoder.name}/${batch}.h5
+  dropped: ./data/selection/${batch}_dropped.csv
+                                        # dropped series
+  embeddings: ./data/embeddings/${encoder.name}/${batch}.h5
                                         # embeddings location
-  models: ${oc.env:HOME}/data/models    # encoder checkpoint
+  shards: ${paths.scratch}/shards/${encoder.name}
+                                        # shard per study
+  models: ./data/models                 # encoder checkpoint
 
 hf:
   repo: Forithmus/MR-RATE-atlas
+  revision: 356c5cc3f2cd3989270ac1e49b64adde7ff3d70c
+                                        # pinned dataset commit
   workers: 8                            # parallel zip dowloads
 
 data:
   n_studies: null                       # number of studies
-  splits: [train, validation, test]     # splits
+  splits: [train, val, test]            # splits
 
 selection:
-  drop_spin: true                       # whether to drop spine mri scans
-  
-columns:                                # series metadata columns
-  contrast: "StudyDescription.fillna('').str.upper().str.contains('KONTRASTLI|ILA.{0,2}LI')"
-                                        # a study is a contrast study if any of its series matches.
-  is_3d: "MRAcquisitionType == '3D'"
+  drop_spine: true                      # whether to drop spine mri scans
+  text_columns:                         # procedure-level text fields
+    - StudyDescription
+    - RequestedProcedureDescription
+    - PerformedProcedureStepDescription
+    - ProcedureCodeSequence_0_CodeMeaning
+
+  columns:                              # series metadata columns
+    contrast: "study_text.str.contains('KONTRASTLI|[Iİ]LA[CÇ]LI')"
+                                        # a study is a contrast study if any of its series matches,
+                                        # e.g. "MR, BEYIN KONTRASTLI(ILAÇLI)"d
+    spine: "study_text.str.contains('SERV[Iİ]KAL|LOMBER|LOMBOSAKRAL|TORAKAL|DORSAL|SAKRAL|OMURGA|SP[Iİ]NAL|VERTEB|SPINE')"
+                                        # a study is dropped if any of its series matches
+    is_3d: "MRAcquisitionType == '3D'"
                                         # check if study is high-resolution/3D study
-  is_axial: "acquisition_plane == 'AXIAL'"
+    is_axial: "acquisition_plane == 'AXIAL'"
                                         # check if acquisition plane is axial
-  swi_processed: "~SeriesDescription.fillna('').str.contains('(?i)(?:^|[^a-z])(?:pha|mip|min.?ip|mag)')"
+    swi_processed: "~SeriesDescription.fillna('').str.contains('(?i)(?:^|[^a-z])(?:pha|mip|min.?ip|mag)')"
                                         # for SWI, we want the processed sequence,
                                         # not phase / minIP / magnitude
+    is_native: "~ImageType.fillna('').str.contains('PROJECTION IMAG|MPR|REFORMAT')"
+                                        # scanner reformats and projections (Philips TRA/COR, V-prefixed series) are not native,
+                                        # 'PROJECTION IMAG' because DICOM truncates the value to 16 characters
 
-rule_defaults:
-  studies: all                          # all | contrast | non_contrast
-  where: null                           # extra filter on candidate series
-  prefer: [is_3d, is_axial]             # preference order
-  pick: first                           # pick lowerst SeriesNumber for ties
+  rule_defaults:
+    studies: all                        # all | contrast | non_contrast
+    where: null                         # extra filter on candidate series
+    prefer: [is_3d, is_native, is_axial]
+                                        # preference order
+    pick: first                         # pick lowerst SeriesNumber for ties
 
-slots:                                  # one series per slot/sequence type
+  slots:                                # one series per slot/sequence type
                                         # per study, the first rule whose 'studies' matches is used
                                         # study is kept only if every required slot is filled
-  T1w:
-    required: true
-    rules:
-      - {modality: T1w, studies: non_contrast}
-      - {modality: T1w, studies: contrast, where: is_center_modality}
-  T2w:
-    required: true
-    rules: [{modality: T2w}]
-  FLAIR:
-    required: true
-    rules: [{modality: FLAIR}]
-  SWI:
-    required: false
-    rules:
-      - {modality: SWI, prefer: [swi_processed, is_3d, is_axial]}
-  T1wC:
-    required: false
-    rules:
-      - {modality: T1w, studies: contrast, where: "SeriesNumber > center_sn", prefer: [is_3d], pick: last}
+    T1w:
+      required: true
+      rules:
+        - {modality: T1w, studies: non_contrast}
+        - {modality: T1w, studies: contrast, where: is_center_modality}
+    T2w:
+      required: true
+      rules: [{modality: T2w}]
+    FLAIR:
+      required: true
+      rules: [{modality: FLAIR}]
+    SWI:
+      required: false
+      rules:
+        - {modality: SWI, prefer: [swi_processed, is_3d, is_native, is_axial]}
+    T1wC:
+      required: false
+      rules:
+        - modality: T1w
+          studies: contrast
+          where: "((AcquisitionTime > center_at) | ((AcquisitionTime.isna() | center_at.isna()) & (SeriesNumber > center_sn))) & ~SeriesDescription.fillna('').str.contains('(?i)dyn|perf')"
+                                        # acquired after the (pre-contrast) centre T1w, reformats of the centre excluded.
+                                        # SeriesNumber is fallback
+          prefer: [is_3d, is_native, is_axial]
+          pick: last
 
 preprocess:
   crop: [192, 192, 192]                 # nnFoundation patch size
-  crop_center: brain                    # brain | volume
+  crop_center: [0, -18, 8]              # fixed crop centre in MNI world coordinates (mm, RAS), the centre of
+                                        # SPM's default brain bounding box, same for every study
   norm_mask: pretrain                   # z-score: pretrain | nonzero | brain | none
                                         # (nonzero bounding box of the full volume/ nonzero voxels /
                                         # brain mask / all voxels of the crop)
+  brain_ml: [800, 2200]                 # plausible brain-mask volume in ml, studies outside are skipped
 
 encoder:
   name: nnfoundation_vit
-  checkpoint: MIC-DKFZ/nnfoundation_vit # HF repo or local .pth
+  checkpoint: MIC-DKFZ/nnFoundationViT  # HF repo or local .pth
   batch_size: 2                         # volumes per forward pass
-  num_workers: 4                        # cpu workers reading zips
+  num_workers: 16                       # cpu workers reading zips
   amp: true                             # bf16 autocast on GPU
   dtype: float16                        # storage dtype in the HDF5 file
+  layers: [20, 30, 40]                  # transformer blocks to save (1-based, 40 = last), last is always saved
   poolings: {global: 1, grid: 3}        # name: cells per axis --> (cells^3, embed_dim) per series
+                                        # each pooling is also saved brain-masked as brain_<name>
 
 hydra:
   run:

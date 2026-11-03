@@ -18,4 +18,6 @@ dependencies = [
     "tensorboard",
     "tqdm",
     "scikit-learn",
+    "dynamic_network_architectures",
+    "timm"
 ]
