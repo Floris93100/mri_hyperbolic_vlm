@@ -17,11 +17,11 @@ def add_columns(meta: pd.DataFrame, columns, text_columns=()) -> pd.DataFrame:
     """Add the derived columns from the config, plus study-level `contrast`, `spine`, `center_sn` and `center_at`"""
     meta = meta.copy()
     for col in ("AcquisitionTime", "SeriesDescription", "ImageType", *text_columns):
-        if col not in meta:                 # optional DICOM columns are not present in every batch
+        if col not in meta:             # optional DICOM columns are not present in every batch
             meta[col] = np.nan
 
-                                            # all procedure-level text fields of a series, uppercased, 
-                                            # so the config regexes can use one column
+                                        # all procedure-level text fields of a series, uppercased, 
+                                        # so the config regexes can use one column
     meta["study_text"] = meta[list(text_columns)].fillna("").astype(str).agg(" ".join, axis=1).str.upper()
 
     meta = meta.assign(**{name: _eval(meta, expr) for name, expr in columns.items()})
@@ -35,6 +35,12 @@ def add_columns(meta: pd.DataFrame, columns, text_columns=()) -> pd.DataFrame:
     meta["center_at"] = meta.study_uid.map(pd.to_numeric(center.AcquisitionTime, errors="coerce"))
     meta["AcquisitionTime"] = pd.to_numeric(meta.AcquisitionTime, errors="coerce")
     meta["is_center_modality"] = _as_bool(meta.is_center_modality)
+    
+                                        # MR-RATE labels some 2D FLAIRs as T2w, use inversion time as rule
+                                        # (problem with Siemens "Dark-fluid" name for FLAIR, TI ~2200 ms) 
+    ti = pd.to_numeric(meta["TI_ms"], errors="coerce") if "TI_ms" in meta else pd.Series(np.nan, index=meta.index)
+    meta["relabelled_flair"] = (meta.classified_modality == "T2w") & (ti > 1000)
+    meta.loc[meta.relabelled_flair, "classified_modality"] = "FLAIR"
 
     return meta
 
@@ -83,7 +89,8 @@ def select(meta: pd.DataFrame, cfg) -> tuple[pd.DataFrame, pd.DataFrame]:
     required = {s for s, spec in cfg.slots.items() if spec.required}
     filled = sel.groupby("study_uid").slot.agg(set).reindex(study_contrast.index).apply(lambda s: s if isinstance(s, set) else set())
     missing = filled.apply(lambda s: ",".join(sorted(required - s)))
-    missing[studies.split[missing.index].isin(["val", "test"])] = ""     # keep the whole val and test set, missing slots are masked
+    missing[studies.split[missing.index].isin(["val", "test"])] = ""     
+                                        # keep the whole val and test set, missing slots are masked
     reasons[missing.index[missing != ""]] = "missing " + missing[missing != ""]
 
     sel = sel[sel.study_uid.map(missing == "")].sort_values(["study_uid", "slot"], ignore_index=True)

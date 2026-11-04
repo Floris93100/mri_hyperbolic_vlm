@@ -29,7 +29,7 @@ data:
   splits: [train, val, test]            # splits
 
 selection:
-  drop_spine: true                      # whether to drop spine mri scans
+  drop_spine: false                     # whether to drop spine mri scans
   text_columns:                         # procedure-level text fields
     - StudyDescription
     - RequestedProcedureDescription
@@ -41,7 +41,7 @@ selection:
                                         # a study is a contrast study if any of its series matches,
                                         # e.g. "MR, BEYIN KONTRASTLI(ILAÇLI)"d
     spine: "study_text.str.contains('SERV[Iİ]KAL|LOMBER|LOMBOSAKRAL|TORAKAL|DORSAL|SAKRAL|OMURGA|SP[Iİ]NAL|VERTEB|SPINE')"
-                                        # a study is dropped if any of its series matches
+                                        # a study is marked spine if any of its series matches
     is_3d: "MRAcquisitionType == '3D'"
                                         # check if study is high-resolution/3D study
     is_axial: "acquisition_plane == 'AXIAL'"
@@ -96,7 +96,8 @@ preprocess:
   norm_mask: pretrain                   # z-score: pretrain | nonzero | brain | none
                                         # (nonzero bounding box of the full volume/ nonzero voxels /
                                         # brain mask / all voxels of the crop)
-  brain_ml: [800, 2200]                 # plausible brain-mask volume in ml, studies outside are skipped
+  brain_ml: [800, 10000]                # plausible brain-mask volume in ml, studies outside are skipped
+                                        # no upper limit set
 
 encoder:
   name: nnfoundation_vit

@@ -6,6 +6,7 @@ import hashlib
 import os
 import shutil
 import subprocess
+import time
 import h5py
 import hydra
 import numpy as np
@@ -13,6 +14,7 @@ import pandas as pd
 import torch
 import yaml
 
+from datetime import timedelta
 from importlib.metadata import version
 from pathlib import Path
 from omegaconf import OmegaConf
@@ -49,9 +51,11 @@ def download_step(cfg):
         uids = pd.read_csv(cfg.paths.selection).study_uid.unique()
     else:
         uids = select_step(cfg).study_uid.unique()
+    start = time.perf_counter()
     failed = download(uids, cfg.batch, cfg.hf.repo, cfg.hf.revision, cfg.paths.scratch_root, cfg.hf.workers)
 
-    print(f"downloaded {len(uids) - len(failed)}/{len(uids)} studies to {cfg.paths.scratch}, failed: {len(failed)}")
+    print(f"downloaded {len(uids) - len(failed)}/{len(uids)} studies to {cfg.paths.scratch}, failed: {len(failed)}, "
+          f"time: {timedelta(seconds=round(time.perf_counter() - start))}")
 
     if failed:
         raise SystemExit(f"{len(failed)} downloads failed, rerun step")
@@ -142,6 +146,7 @@ def encode_step(cfg):
     data = StudyVolumes(to_encode, cfg.paths.scratch, cfg.preprocess)
     loader = DataLoader(data, batch_size=None, num_workers=cfg.encoder.num_workers, collate_fn=_identity)
 
+    start = time.perf_counter()
     for i, item in enumerate(loader):
         if item["skip"] == "missing zip":
                                     # skip studies that were not downloaded
@@ -153,7 +158,7 @@ def encode_step(cfg):
 
         if i % 50 == 0:
             print(f"{i + 1}/{len(data)} studies processed", flush=True)
-    print(f"encode finished: {len(data)} studies processed, written to {shards}")
+    print(f"encode finished: {len(data)} studies processed, written to {shards}, time: {timedelta(seconds=round(time.perf_counter() - start))}")
 
 
 def _validate(group: h5py.Group, keys: list, shapes: dict) -> str | None:
@@ -190,7 +195,9 @@ def cleanup_step(cfg):
     names = [*enc["poolings"], *[f"brain_{n}" for n in enc["poolings"]]]
     keys = [f"L{l}/{n}" for l in enc["layers"] for n in names]
 
+    out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".h5.tmp")
+    
     with h5py.File(tmp, "w") as f:
         f.attrs["run"] = yaml.safe_dump(run, sort_keys=False)
         for u in sorted(uids):
