@@ -14,24 +14,25 @@ from huggingface_hub import hf_hub_download
 
 def load_meta(meta_dir: str, batch: str, splits=None) -> pd.DataFrame:
     """Series-level metadata of one batch, with the study's split"""
-    meta = pd.read_csv(Path(meta_dir) / "metadata" / f"{batch}_metadata.csv", low_memory=False)
+    meta = pd.read_csv(Path(meta_dir) / "metadata" / f"batch{batch}_metadata.csv", low_memory=False)
     split = pd.read_csv(Path(meta_dir) / "splits.csv", usecols=["study_uid", "split"])
     meta = meta.merge(split, on="study_uid", how="left")
 
     return meta[meta.split.isin(splits)] if splits else meta
 
 
-def zip_path(scratch: str, batch: str, study_uid: str) -> Path:
-    return Path(scratch) / "mri" / batch / f"{study_uid}_atlas.zip"
+def zip_path(scratch: str, study_uid: str) -> Path:
+    return Path(scratch) / f"{study_uid}_atlas.zip"
 
 
-def download(study_uids, batch: str, repo: str, revision: str, scratch: str, workers: int = 8) -> list:
-    """Fetch `<study_uid>_atlas.zip` for each study into scratch. Existing files are skipped. return failed study_uids"""
+def download(study_uids, batch: str, repo: str, revision: str, root: str, workers: int = 8) -> list:
+    """Fetch `<study_uid>_atlas.zip` for each study into <root>/mri/batch<batch>/ (hf mirrors the repo layout).
+    Existing files are skipped. return failed study_uids"""
 
     def fetch(uid):
         for attempt in range(4):
             try:
-                hf_hub_download(repo, f"mri/{batch}/{uid}_atlas.zip", repo_type="dataset", revision=revision, local_dir=scratch)
+                hf_hub_download(repo, f"mri/batch{batch}/{uid}_atlas.zip", repo_type="dataset", revision=revision, local_dir=root)
                 return None
             except Exception as e:
                 print(f"[download] {uid} attempt {attempt + 1} failed: {e}")
@@ -98,10 +99,9 @@ def preprocess(vol: np.ndarray, brain: np.ndarray, center, cfg) -> tuple:
 class StudyVolumes(Dataset):
     """one item (preprocessed volumes of its selected series) per study"""
 
-    def __init__(self, selection: pd.DataFrame, scratch: str, batch: str, cfg):
+    def __init__(self, selection: pd.DataFrame, scratch: str, cfg):
         self.studies = [s for _, s in selection.groupby("study_uid")]
         self.scratch = scratch
-        self.batch = batch
         self.cfg = cfg
 
     def __len__(self):
@@ -113,7 +113,7 @@ class StudyVolumes(Dataset):
         rows = study.to_dict("records")
         item = {"study_uid": uid, "rows": rows, "volumes": None, "brain": None, "qc": {}, "skip": None}
 
-        path = zip_path(self.scratch, self.batch, uid)
+        path = zip_path(self.scratch, uid)
         if not path.exists():
             return {**item, "skip": "missing zip"}
 

@@ -4,15 +4,17 @@ device: cuda                            # device to run pipeline on
 
 paths:
   meta: ./data/meta                     # metadata folder
-  scratch: /scratch-shared/${oc.env:USER}/mrrate/${batch}
-                                        # raw data download location
+  scratch_root: /scratch-shared/${oc.env:USER}/mrrate
+                                        # download root, hf mirrors the repo layout (mri/batchXX/) below it
+  scratch: ${paths.scratch_root}/mri/batch${batch}
+                                        # raw zips of this batch
   selection: ./data/selection/${batch}.csv
                                         # selected series, read by encode
   dropped: ./data/selection/${batch}_dropped.csv
                                         # dropped series
   embeddings: ./data/embeddings/${encoder.name}/${batch}.h5
                                         # embeddings location
-  shards: ${paths.scratch}/shards/${encoder.name}
+  shards: ${paths.scratch_root}/shards/batch${batch}/${encoder.name}
                                         # shard per study
   models: ./data/models                 # encoder checkpoint
 
@@ -53,7 +55,7 @@ selection:
 
   rule_defaults:
     studies: all                        # all | contrast | non_contrast
-    where: null                         # extra filter on candidate series
+    where: null                         # filter on candidate series
     prefer: [is_3d, is_native, is_axial]
                                         # preference order
     pick: first                         # pick lowerst SeriesNumber for ties

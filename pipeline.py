@@ -49,7 +49,7 @@ def download_step(cfg):
         uids = pd.read_csv(cfg.paths.selection).study_uid.unique()
     else:
         uids = select_step(cfg).study_uid.unique()
-    failed = download(uids, cfg.batch, cfg.hf.repo, cfg.hf.revision, cfg.paths.scratch, cfg.hf.workers)
+    failed = download(uids, cfg.batch, cfg.hf.repo, cfg.hf.revision, cfg.paths.scratch_root, cfg.hf.workers)
 
     print(f"downloaded {len(uids) - len(failed)}/{len(uids)} studies to {cfg.paths.scratch}, failed: {len(failed)}")
 
@@ -75,7 +75,7 @@ def _sha256(path: str) -> str:
 def _fingerprint(cfg, checkpoint: str) -> dict:
     """Everything that changes the embeddings. Shards made with a different fingerprint must not be mixed"""
     encoder = {k: v for k, v in OmegaConf.to_container(cfg.encoder).items() if k not in ("batch_size", "num_workers", "checkpoint")}
-    meta = [Path(cfg.paths.meta) / "metadata" / f"{cfg.batch}_metadata.csv", Path(cfg.paths.meta) / "splits.csv"]
+    meta = [Path(cfg.paths.meta) / "metadata" / f"batch{cfg.batch}_metadata.csv", Path(cfg.paths.meta) / "splits.csv"]
     return {"preprocess": OmegaConf.to_container(cfg.preprocess), "encoder": encoder, "checkpoint_sha256": _sha256(checkpoint),
             "selection": OmegaConf.to_container(cfg.selection), "dataset_revision": cfg.hf.revision,
             "meta_sha256": {p.name: _sha256(p) for p in meta}}
@@ -139,7 +139,7 @@ def encode_step(cfg):
     _check_run(shards, _fingerprint(cfg, model.checkpoint), _environment(device))
 
     to_encode = selected[~selected.study_uid.map(lambda u: (shards / f"{u}.h5").exists())]
-    data = StudyVolumes(to_encode, cfg.paths.scratch, cfg.batch, cfg.preprocess)
+    data = StudyVolumes(to_encode, cfg.paths.scratch, cfg.preprocess)
     loader = DataLoader(data, batch_size=None, num_workers=cfg.encoder.num_workers, collate_fn=_identity)
 
     for i, item in enumerate(loader):

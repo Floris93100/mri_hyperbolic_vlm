@@ -19,5 +19,6 @@ dependencies = [
     "tqdm",
     "scikit-learn",
     "dynamic_network_architectures",
-    "timm"
+    "timm",
+    "matplotlib",
 ]
