@@ -114,3 +114,10 @@ hydra:
   run:
     dir: output/pipeline/${batch}_${step}_${now:%Y%m%d-%H%M%S}
                                         # hydra output dir
+
+carbon_tracking:
+  enabled: true
+  project_name: mri_hyp_vlm
+  output_dir: emissions
+  output_file: pipeline_emissions.csv
+  experiment_id: pipeline_${step}_batch${batch}

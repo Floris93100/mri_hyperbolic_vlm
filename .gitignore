@@ -11,3 +11,4 @@ output/
 .ipynb_checkpoints/
 .cache
 scan_pictures/
+emissions/

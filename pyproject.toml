@@ -21,4 +21,5 @@ dependencies = [
     "dynamic_network_architectures",
     "timm",
     "matplotlib",
+    "codecarbon",
 ]
