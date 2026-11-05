@@ -9,9 +9,9 @@ pip install -e .
 
 python scripts/data_inspection/inspect_preprocessing.py --batch 01 --n 30 --spine 15
 
-d=$(sbatch --parsable jobs/download.sh)
-e=$(sbatch --parsable --dependency=aftercorr:$d jobs/encode.sh)
-sbatch --dependency=aftercorr:$e jobs/cleanup.sh
+d=$(sbatch --array=00 --parsable jobs/download.sh)
+e=$(sbatch --array=00 --parsable --dependency=aftercorr:$d jobs/encode.sh)
+sbatch --array=00 --dependency=aftercorr:$e jobs/cleanup.sh
 
 sbatch --array=14 jobs/encode.sh data.n_studies=200.
 
