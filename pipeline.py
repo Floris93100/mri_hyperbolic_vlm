@@ -113,7 +113,8 @@ def write_study(shards: Path, item: dict, embs: dict | None, brain_frac: dict | 
     with h5py.File(tmp, "w") as f:
         study = f.create_group(uid)
         study.attrs.update({k: _h5(rows[0][k]) for k in ("patient_uid", "split", "contrast")})
-        study.attrs.update({f"qc_{k}": _h5(v) for k, v in item["qc"].items() if k not in ("norm_mean", "norm_std")})
+        study.attrs.update({f"qc_{k}": _h5(v) for k, v in item["qc"].items()
+                            if k not in ("norm_mean", "norm_std", "brain_coverage")})
 
         for name, frac in (brain_frac or {}).items():
             study.create_dataset(f"brain_frac/{name}", data=frac.astype(np.float32))
@@ -121,8 +122,9 @@ def write_study(shards: Path, item: dict, embs: dict | None, brain_frac: dict | 
         for j, row in enumerate(rows if embs else []):
             slot = study.create_group(row["slot"])
             slot.attrs.update({k: _h5(v) for k, v in row.items()})
-            slot.attrs.update({"qc_norm_mean": item["qc"]["norm_mean"][j], "qc_norm_std": item["qc"]["norm_std"][j]})
-
+            slot.attrs.update({"qc_norm_mean": item["qc"]["norm_mean"][j],
+                               "qc_norm_std": item["qc"]["norm_std"][j],
+                               "qc_brain_coverage": item["qc"]["brain_coverage"][j]})
             for name, arr in embs.items():
                 slot.create_dataset(name, data=arr[j])
 

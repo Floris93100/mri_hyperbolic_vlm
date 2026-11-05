@@ -1,3 +1,9 @@
+python -m venv ./venv
+
+source venv/bin/activate
+
+pip install -e .
+
 python scripts/data_inspection/inspect_preprocessing.py --batch 01 --n 30 --spine 15
 
 d=$(sbatch --parsable jobs/download.sh)

@@ -93,7 +93,8 @@ def preprocess(vol: np.ndarray, brain: np.ndarray, center, cfg) -> tuple:
         ref = crop
 
     mean, std = float(ref.mean()), max(float(ref.std()), 1e-6)
-    return (crop - mean) / std, (mean, std)
+                                        # padding after normalisation to match nnssl pretraining
+    return crop_or_pad((vol - mean) / std, cfg.crop, center), (mean, std)
 
 
 class StudyVolumes(Dataset):
@@ -144,8 +145,10 @@ class StudyVolumes(Dataset):
         out = [preprocess(v, brain, center, self.cfg) for v in raw]
         qc["norm_mean"] = np.array([s[0] for _, s in out], dtype=np.float32)
         qc["norm_std"] = np.array([s[1] for _, s in out], dtype=np.float32)
+        qc["brain_coverage"] = np.array([(brain & (v != 0)).sum() for v in raw], dtype=np.float32) / max(brain.sum(), 1)
+                                        # fraction of brain voxels covered by each series
 
+        volumes = np.stack([c for c, _ in out]).transpose(0, 3, 2, 1)
                                         # nibabel gives (x, y, z), transposing because
                                         # nnssl read the pretraining data with SimpleITK, i.e. (z, y, x)
-        volumes = np.stack([c for c, _ in out]).transpose(0, 3, 2, 1)
         return {**item, "qc": qc, "volumes": np.ascontiguousarray(volumes), "brain": np.ascontiguousarray(brain_crop.transpose(2, 1, 0))}
