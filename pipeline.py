@@ -230,8 +230,8 @@ def cleanup_step(cfg):
 
     os.replace(tmp, out)
     print(pd.Series(status).value_counts().to_string())
-    #shutil.rmtree(cfg.paths.scratch, ignore_errors=True)
-    #shutil.rmtree(shards, ignore_errors=True)
+    shutil.rmtree(cfg.paths.scratch, ignore_errors=True)
+    shutil.rmtree(shards, ignore_errors=True)
     print(f"cleanup finished: {len(uids)} studies merged into {out}, removed from {cfg.paths.scratch}")
 
 
