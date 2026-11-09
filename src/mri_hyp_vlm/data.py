@@ -1,6 +1,7 @@
 import gzip
 import time
 import zipfile
+import zlib
 import nibabel as nib
 import numpy as np
 import pandas as pd
@@ -118,9 +119,13 @@ class StudyVolumes(Dataset):
         if not path.exists():
             return {**item, "skip": "missing zip"}
 
-        with zipfile.ZipFile(path) as zf:
-            mask_img = _read_nifti(zf, "_brain-mask.nii.gz")
-            imgs = [_read_nifti(zf, f"_atlas_{r['series_id']}.nii.gz") for r in rows]
+        try:
+            with zipfile.ZipFile(path) as zf:
+                mask_img = _read_nifti(zf, "_brain-mask.nii.gz")
+                imgs = [_read_nifti(zf, f"_atlas_{r['series_id']}.nii.gz") for r in rows]
+        except (EOFError, OSError, zipfile.BadZipFile, zlib.error) as e:
+                                        # corrupt files in the source data
+            return {**item, "skip": f" file: {type(e).__name__}: {e}"}
 
         if mask_img is None or any(img is None for img in imgs):
             return {**item, "skip": "missing file"}
