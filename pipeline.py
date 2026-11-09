@@ -148,7 +148,7 @@ def encode_step(cfg):
     data = StudyVolumes(to_encode, cfg.paths.scratch, cfg.preprocess)
     loader = DataLoader(data, batch_size=None, num_workers=cfg.encoder.num_workers, collate_fn=_identity)
 
-    start = time.perf_counter()
+    start, done = time.perf_counter(), 0
     for i, item in enumerate(loader):
         if item["skip"] == "missing zip":
                                     # skip studies that were not downloaded
@@ -157,10 +157,11 @@ def encode_step(cfg):
 
         embs, brain_frac = (None, None) if item["skip"] else embed(model, item["volumes"], item["brain"], cfg.encoder, device)
         write_study(shards, item, embs, brain_frac)
+        done += 1
 
         if i % 50 == 0:
             print(f"{i + 1}/{len(data)} studies processed", flush=True)
-    print(f"encode finished: {len(data)} studies processed, written to {shards}, time: {timedelta(seconds=round(time.perf_counter() - start))}")
+    print(f"encode finished: {done}/{len(data)} studies processed, written to {shards}, time: {timedelta(seconds=round(time.perf_counter() - start))}")
 
 
 def _validate(group: h5py.Group, keys: list, shapes: dict) -> str | None:

@@ -43,10 +43,10 @@ def download(study_uids, batch: str, repo: str, revision: str, root: str, worker
         return [uid for uid in ex.map(fetch, study_uids) if uid]
 
 
-def _read_nifti(zf: zipfile.ZipFile, suffix: str) -> nib.Nifti1Image:
-    """Read a NIfTI file from a zipfile"""
-    name = next(n for n in zf.namelist() if n.endswith(suffix))
-    return nib.Nifti1Image.from_bytes(gzip.decompress(zf.read(name)))
+def _read_nifti(zf: zipfile.ZipFile, suffix: str) -> nib.Nifti1Image | None:
+    """Read a NIfTI file from a zipfile, None if it is not in the zipfile"""
+    name = next((n for n in zf.namelist() if n.endswith(suffix)), None)
+    return None if name is None else nib.Nifti1Image.from_bytes(gzip.decompress(zf.read(name)))
 
 
 def crop_or_pad(x: np.ndarray, size, center, fill: float = 0.0) -> np.ndarray:
@@ -120,8 +120,12 @@ class StudyVolumes(Dataset):
 
         with zipfile.ZipFile(path) as zf:
             mask_img = _read_nifti(zf, "_brain-mask.nii.gz")
-            brain = np.asarray(mask_img.dataobj) > 0
-            raw = [_read_nifti(zf, f"_atlas_{r['series_id']}.nii.gz").get_fdata(dtype=np.float32) for r in rows]
+            imgs = [_read_nifti(zf, f"_atlas_{r['series_id']}.nii.gz") for r in rows]
+
+        if mask_img is None or any(img is None for img in imgs):
+            return {**item, "skip": "missing file"}
+        brain = np.asarray(mask_img.dataobj) > 0
+        raw = [img.get_fdata(dtype=np.float32) for img in imgs]
 
         if any(v.shape != brain.shape for v in raw):
             return {**item, "skip": "shape mismatch"}
