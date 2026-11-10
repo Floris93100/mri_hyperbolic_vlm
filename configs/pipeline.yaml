@@ -1,4 +1,4 @@
-step: ???                               # select | download | encode | cleanup
+step: ???                               # select | download | encode | cleanup | qc (once, after all batches, batch=all)
 batch: ???                              # batch00 ... batch 27
 device: cuda                            # device to run pipeline on
 
@@ -12,8 +12,12 @@ paths:
                                         # selected series, read by encode
   dropped: ./data/selection/${batch}_dropped.csv
                                         # dropped series
-  embeddings: ./data/embeddings/${encoder.name}/${batch}.h5
+  embeddings_dir: ./data/embeddings/${encoder.name}
+                                        # merged batch files of all batches
+  embeddings: ${paths.embeddings_dir}/${batch}.h5
                                         # embeddings location
+  dataset: ./data/dataset/${encoder.name}
+                                        # step=qc output: qc_excluded_series.csv, studies.csv, features.npz
   shards: ${paths.scratch_root}/shards/batch${batch}/${encoder.name}
                                         # shard per study
   models: ./data/models                 # encoder checkpoint
@@ -109,6 +113,11 @@ encoder:
   layers: [20, 30, 40]                  # transformer blocks to save (1-based, 40 = last), last is always saved
   poolings: {global: 1, grid: 3}        # name: cells per axis --> (cells^3, embed_dim) per series
                                         # each pooling is also saved brain-masked as brain_<name>
+
+qc:
+  max_z: 3.5                            # robust z cutoff on log(mean/std), per slot (Iglewicz & Hoaglin)
+  min_coverage: 0.9                     # minimal fraction of brain-mask voxels covered by the series
+  feature: L40/global                   # layer/pooling used for training (last block, global average)
 
 hydra:
   run:

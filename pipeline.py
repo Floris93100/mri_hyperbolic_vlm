@@ -22,6 +22,7 @@ from torch.utils.data import DataLoader
 
 from mri_hyp_vlm.data import StudyVolumes, download, load_meta
 from mri_hyp_vlm.encoders import ENCODERS, embed
+from mri_hyp_vlm.qc import add_qc, load_standardized, read_series, study_table
 from mri_hyp_vlm.selection import select
 
 
@@ -236,6 +237,27 @@ def cleanup_step(cfg):
     print(f"cleanup finished: {len(uids)} studies merged into {out}, removed from {cfg.paths.scratch}")
 
 
+def qc_step(cfg):
+    """QC exclusions, study table and standardized features over all merged batches, run once with batch=all"""
+    slots = list(cfg.selection.slots)
+    required = [s for s, spec in cfg.selection.slots.items() if spec.required]
+    out = Path(cfg.paths.dataset)
+    out.mkdir(parents=True, exist_ok=True)
+
+    series = add_qc(read_series(cfg.paths.embeddings_dir, slots), cfg.qc.max_z, cfg.qc.min_coverage)
+    series[series.excluded].to_csv(out / "qc_excluded_series.csv", index=False)
+    print(f"excluded series per slot:\n{series[series.excluded].groupby('slot').size().to_string()}")
+
+    studies = study_table(series, slots, required)
+    studies.to_csv(out / "studies.csv") # row i of every array in features.npz is row i of this table
+    print(f"studies per split:\n{studies.split.value_counts().to_string()}")
+
+    x, stats = load_standardized(studies, slots, cfg.qc.feature)
+    np.savez(out / "features.npz", **{s: x[s].astype(np.float16) for s in slots},
+             **{f"{s}_mu": stats[s][0] for s in slots}, **{f"{s}_sigma": stats[s][1] for s in slots})
+    print(f"qc finished, written to {out}")
+
+
 @hydra.main(config_path="configs", config_name="pipeline", version_base=None)
 def main(cfg):
     if cfg.carbon_tracking.enabled:
@@ -252,7 +274,7 @@ def main(cfg):
 
         tracker.start()
     
-    {"select": select_step, "download": download_step, "encode": encode_step, "cleanup": cleanup_step}[cfg.step](cfg)
+    {"select": select_step, "download": download_step, "encode": encode_step, "cleanup": cleanup_step, "qc": qc_step}[cfg.step](cfg)
     if cfg.carbon_tracking.enabled:
         emissions: float = tracker.stop()
         print(f"Estimated CO2 emissions: {emissions:.3f} kg")
