@@ -16,7 +16,7 @@ paths:
                                         # merged batch files of all batches
   embeddings: ${paths.embeddings_dir}/${batch}.h5
                                         # embeddings location
-  dataset: ./data/qc/${encoder.name}
+  dataset: ./data/dataset/${encoder.name}
                                         # qc output location
   shards: ${paths.scratch_root}/shards/batch${batch}/${encoder.name}
                                         # shard per study
