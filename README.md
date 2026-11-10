@@ -16,3 +16,5 @@ sbatch --array=00 --dependency=aftercorr:$e jobs/cleanup.sh
 sbatch --array=14 jobs/encode.sh data.n_studies=200.
 
 Without Slurm: bash jobs/encode.sh 14 data.n_studies=200
+
+sbatch jobs/qc.sh

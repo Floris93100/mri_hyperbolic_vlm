@@ -16,8 +16,8 @@ paths:
                                         # merged batch files of all batches
   embeddings: ${paths.embeddings_dir}/${batch}.h5
                                         # embeddings location
-  dataset: ./data/dataset/${encoder.name}
-                                        # step=qc output: qc_excluded_series.csv, studies.csv, features.npz
+  dataset: ./data/qc/${encoder.name}
+                                        # qc output location
   shards: ${paths.scratch_root}/shards/batch${batch}/${encoder.name}
                                         # shard per study
   models: ./data/models                 # encoder checkpoint
