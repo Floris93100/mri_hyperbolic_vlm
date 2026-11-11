@@ -1,3 +1,5 @@
+```
+
 module load 2025
 module load Python/3.12.3-GCCcore-13.3.0
 
@@ -18,3 +20,14 @@ sbatch --array=14 jobs/encode.sh data.n_studies=200.
 Without Slurm: bash jobs/encode.sh 14 data.n_studies=200
 
 sbatch jobs/qc.sh
+
+python -c "from transformers import BertModel, BertTokenizerFast; n='microsoft/BiomedVLP-CXR-BERT-specialized'; BertModel.from_pretrained(n); BertTokenizerFast.from_pretrained(n)"
+
+for run in "sphere 0" "euclidean 0" "lorentz 0" "euclidean 0.2" "lorentz 0.2"; do
+  set -- $run
+  for lr in 1e-4 3e-4 1e-3; do
+    sbatch jobs/train.sh model.geometry=$1 loss.entail_weight=$2 optim.lr=$lr seed=0
+  done
+done
+
+```

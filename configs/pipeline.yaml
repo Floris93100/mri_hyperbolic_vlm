@@ -119,14 +119,16 @@ qc:
   min_coverage: 0.9                     # minimal fraction of brain-mask voxels covered by the series
   feature: L40/global                   # layer/pooling used for training (last block, global average)
 
+carbon_tracking:
+  enabled: true               # enable code-carbon
+  project_name: mri_hyp_vlm   # project name
+  output_dir: emissions       # output directory
+  output_file: pipeline_emissions.csv
+                              # emissions output file
+  experiment_id: pipeline_${step}_batch${batch}
+                              # experiment name
+
 hydra:
   run:
     dir: output/pipeline/${batch}_${step}_${now:%Y%m%d-%H%M%S}
                                         # hydra output dir
-
-carbon_tracking:
-  enabled: true
-  project_name: mri_hyp_vlm
-  output_dir: emissions
-  output_file: pipeline_emissions.csv
-  experiment_id: pipeline_${step}_batch${batch}

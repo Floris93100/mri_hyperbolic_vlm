@@ -1,0 +1,67 @@
+seed: 14                                # training seed
+run_name: ${model.geometry}_ent${loss.entail_weight}_lr${optim.lr}_s${seed}
+                                        # run name
+
+paths:
+                                        # reports, prompts, groups, labels from:
+                                        # github.com/forithmus/MR-RATE @ 8a55c42963396e233a8ca10ce5775dd879f2708
+  dataset: ./data/dataset/nnfoundation_vit 
+                                        # output of pipeline.py step=qc
+  reports: ./data/meta/reports          # batchXX_reports.csv
+  prompts: ./data/meta/pathologies.json # pathology positive / negative sentence (from MR-RATE) with appended prompts
+  groups: ./data/meta/splits_merged_majority/group_definitions.json              
+                                        # PP group to member pathologies (from MR-RATE)
+  group_labels: ./data/meta/splits_merged_majority/mrrate_merged_labels.csv    
+                                        # majority-vote group labels (from MR-RATE)
+  out: ./output/training                
+                                        # training output
+
+data:
+  max_tokens: 512                       # max tokens for text encoder
+  slot_dropout: 0.15                    # p in the sequence dropout
+  num_workers: 8                        # parallel data loading
+
+model:
+  geometry: lorentz                     # sphere | euclidean | lorentz
+  dim: 512                              # dimension (d)
+  text_encoder: microsoft/BiomedVLP-CXR-BERT-specialized 
+                                        # (from MR-RATE)
+  tau: 0.07                             # initialisation of tau
+  inv_tau_max: 100                      # t >= 1/inv_tau_max --> t >= 0.01
+  c: 0.0                                # log(c) = 0, c = 1
+  alpha_img_max: 0                      # alpha <= log(0) = 1
+  alpha_txt_max: 0                      # alpha <= log(0) = 1
+  c_min: 0.1                            # 0.1 <= c
+  c_max: 10                             # c <= 10
+
+loss:
+  entail_weight: 0.2                    # lambda
+  K: 0.1                                # boundary constant of the half-aperture
+
+optim:
+  batch_size: 256
+  epochs: 20
+  lr: 3e-4                              # main learning rate
+  text_lr: 1e-5                         # lr for fine-tuning the text encoder
+  weight_decay: 0.2                     # weight decay
+  warmup_steps: 500                     # warm-up steps
+  amp: true                             # bf16 for the encoders, geometry and losses FP32
+  adam_b1: 0.9                          # beta_1
+  adam_b2: 0.98                         # beta_2
+
+eval:
+  groups: [PP_Cerebrovascular, PP_Neoplastic, PP_Neurodegenerative, PP_Cystic_developmental,
+           PP_Infectious, PP_Inflammatory, PP_Unspecific_bucket]
+                                        # Pathophysiology groups to evaluate on
+
+carbon_tracking:
+  enabled: true                         # enable code-carbon
+  project_name: mri_hyp_vlm             # project name
+  output_dir: emissions                 # output directory
+  output_file: train_emissions.csv      # emissions output file
+  experiment_id: train                  # experiment name
+
+hydra:
+  run:
+    dir: ${paths.out}/${run_name}/${now:%Y%m%d-%H%M%S}
+                                        # hydra output dir
