@@ -90,8 +90,8 @@ def train(cfg, out: Path):
                     "scalar/c": model.c,
                     "scalar/alpha_img": model.log_alpha_img.exp(), 
                     "scalar/alpha_txt": model.log_alpha_txt.exp(),
-                    "radius/image": origin_distance(zi, model.geometry, model.c).mean(),
-                    "radius/text": origin_distance(zt, model.geometry, model.c).mean()
+                    "radius/image": origin_distance(z_i, model.geometry, model.c).mean(),
+                    "radius/text": origin_distance(z_t, model.geometry, model.c).mean()
                     }
                 for key, value in logs.items():
                     writer.add_scalar(key, value.item(), step)

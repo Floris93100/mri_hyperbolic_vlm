@@ -23,6 +23,8 @@ sbatch jobs/qc.sh
 
 python -c "from transformers import BertModel, BertTokenizerFast; n='microsoft/BiomedVLP-CXR-BERT-specialized'; BertModel.from_pretrained(n); BertTokenizerFast.from_pretrained(n)"
 
+sbatch jobs/train.sh model.geometry=lorentz optim.epochs=1
+
 for run in "sphere 0" "euclidean 0" "lorentz 0" "euclidean 0.2" "lorentz 0.2"; do
   set -- $run
   for lr in 1e-4 3e-4 1e-3; do

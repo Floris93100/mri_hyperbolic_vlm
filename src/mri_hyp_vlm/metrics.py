@@ -23,7 +23,7 @@ def embed_sentences(model, tokenizer, sentences, device):
 def group_auroc(model, tokenizer, loader, cfg, device):
     """Macro AUROC over the PP groups: class score, standardized per class, max over the group's members"""
     model.eval()
-    prompts = json.load(open(cfg.paths.prompts)) 
+    prompts = json.load(open(cfg.paths.prompts))["pathologies"] 
     groups = json.load(open(cfg.paths.groups))             
     labels = pd.read_csv(cfg.paths.group_labels, index_col="study_uid").reindex(loader.dataset.uids)
 

@@ -31,8 +31,10 @@ class TextEncoder(nn.Module):
 
     def __init__(self, name, dim=512):
         super().__init__()
-        self.bert = BertModel.from_pretrained(name)                            
-                                        # as in MR-RATE's mr_rate.py
+        self.bert = BertModel.from_pretrained(name, add_pooling_layer=False)
+                                        # as in MR-RATE's mr_rate.py, pooler unused (CLS from last_hidden_state)
+        self.bert.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+                                        # recompute activations in backward: B=256 x 512 tokens does not fit on A100 otherwise
         self.proj = nn.Linear(self.bert.config.hidden_size, dim, bias=False)   
                                         # W_T
                                         
@@ -49,6 +51,7 @@ class VLM(nn.Module):
     def __init__(self, cfg):
         super().__init__()
         d = cfg.model.dim
+        self.mcfg = cfg.model
         self.geometry = cfg.model.geometry
         self.image = ImageHead(dim=d)
         self.text = TextEncoder(cfg.model.text_encoder, d)
@@ -70,11 +73,12 @@ class VLM(nn.Module):
     
     def clamp_scalars(self):
         """The clamps, called after every optimizer step."""
+        cfg = self.mcfg
         with torch.no_grad():
-            self.log_inv_tau.clamp_(max=math.log(cfg.model.inv_tau_max))                                
-            self.log_alpha_img.clamp_(max=cfg.model.alpha_img_max)                                   
-            self.log_alpha_txt.clamp_(max=cfg.model.alpha_txt_max)
-            self.log_c.clamp_(math.log(cfg.model.c_min), math.log(cfg.model.c_max))                    
+            self.log_inv_tau.clamp_(max=math.log(cfg.inv_tau_max))                                
+            self.log_alpha_img.clamp_(max=cfg.alpha_img_max)                                   
+            self.log_alpha_txt.clamp_(max=cfg.alpha_txt_max)
+            self.log_c.clamp_(math.log(cfg.c_min), math.log(cfg.c_max))                    
             
     def embed_image(self, u):
         return embed(u, self.geometry, self.log_alpha_img.exp(), self.c)

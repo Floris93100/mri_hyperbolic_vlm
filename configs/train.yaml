@@ -1,6 +1,7 @@
 seed: 14                                # training seed
 run_name: ${model.geometry}_ent${loss.entail_weight}_lr${optim.lr}_s${seed}
                                         # run name
+mode: train                             # train | eval
 
 paths:
                                         # reports, prompts, groups, labels from:
@@ -59,7 +60,7 @@ carbon_tracking:
   project_name: mri_hyp_vlm             # project name
   output_dir: emissions                 # output directory
   output_file: train_emissions.csv      # emissions output file
-  experiment_id: train                  # experiment name
+  experiment_id: ${run_name}            # experiment name
 
 hydra:
   run:
