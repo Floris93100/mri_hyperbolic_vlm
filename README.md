@@ -28,13 +28,13 @@ sbatch jobs/train.sh model.geometry=lorentz optim.epochs=1
 for run in "sphere 0" "euclidean 0" "lorentz 0" "euclidean 0.2" "lorentz 0.2"; do
   set -- $run
   for lr in 1e-4 3e-4 1e-3; do
-    sbatch jobs/train.sh model.geometry=$1 loss.entail_weight=$2 optim.lr=$lr
+    sbatch jobs/train.sh model.geometry=$1 loss.entail_weight=$2 optim.lr=$lr paths.out="./output/training/CLIP_MERU/lr_tuning"
   done
 done
 
 for run in "sphere 0" "euclidean 0" "lorentz 0" "euclidean 0.2" "lorentz 0.2"; do
   set -- $run
-  sbatch jobs/val_pre_train.sh model.geometry=$1 loss.entail_weight=$2
+  sbatch jobs/train.sh model.geometry=$1 loss.entail_weight=$2 optim.epochs=0 paths.out="./output/training/CLIP_MERU/val_pre_train" 
 done
 
 ```
