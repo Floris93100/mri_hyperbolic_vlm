@@ -14,7 +14,7 @@ paths:
                                         # PP group to member pathologies (from MR-RATE)
   group_labels: ./data/meta/splits_merged_majority/mrrate_merged_labels.csv    
                                         # majority-vote group labels (from MR-RATE)
-  out: ./output/training/CLIP_MERU/                
+  out: ./output/training/CLIP_MERU                
                                         # training output
 
 data:

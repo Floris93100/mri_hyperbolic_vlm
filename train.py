@@ -58,6 +58,11 @@ def train(cfg, out: Path):
     writer = SummaryWriter(out)
     ent_loss_weight = cfg.loss.entail_weight
     
+    val_auc, per_group = group_auroc(model, tokenizer, val_loader, cfg, device)   
+                                        # before training (epoch 0)
+    writer.add_scalar("val/macro_auroc_pp7", val_auc, 0)
+    print(f"before training: val macro AUROC {val_auc:.4f}", flush=True)
+    
     step = 0
     for epoch in range(cfg.optim.epochs):
         model.train()
