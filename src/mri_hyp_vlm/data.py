@@ -82,7 +82,7 @@ def world_to_voxel(affine: np.ndarray, xyz) -> list:
 def preprocess(vol: np.ndarray, brain: np.ndarray, center, cfg) -> tuple:
     """Crop to cfg.crop around `center` (voxels), then z-score. Returns (crop, (mean, std))"""
     crop = crop_or_pad(vol, cfg.crop, center)
-                                        # pad with 0s, which is the atlas background value
+                                        # crop around center
 
     if cfg.norm_mask == "pretrain":
         ref = vol[_bbox(vol != 0)]

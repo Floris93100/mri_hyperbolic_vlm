@@ -9,7 +9,9 @@ source venv/bin/activate
 
 pip install -e .
 
-python scripts/data_inspection/inspect_preprocessing.py --batch 01 --n 30 --spine 15
+python scripts/data_viewing/inspect_preprocessing.py --batch 01 --n 30 --spine 15
+
+python scripts/data_viewing/inspect_preprocessing.py --batch 00 --uids "PEIC2HVIZN"
 
 d=$(sbatch --array=00 --parsable jobs/download.sh)
 e=$(sbatch --array=00 --parsable --dependency=aftercorr:$d jobs/encode.sh)
@@ -27,6 +29,11 @@ sbatch jobs/train.sh model.geometry=lorentz optim.epochs=1
 
 for run in "sphere 0" "euclidean 0" "lorentz 0" "euclidean 0.2" "lorentz 0.2"; do
   set -- $run
+  sbatch jobs/train.sh model.geometry=$1 loss.entail_weight=$2 optim.epochs=0 paths.out="./output/training/CLIP_MERU/val_pre_train" 
+done
+
+for run in "sphere 0" "euclidean 0" "lorentz 0" "euclidean 0.2" "lorentz 0.2"; do
+  set -- $run
   for lr in 1e-4 3e-4 1e-3; do
     sbatch jobs/train.sh model.geometry=$1 loss.entail_weight=$2 optim.lr=$lr paths.out="./output/training/CLIP_MERU/lr_tuning"
   done
@@ -34,7 +41,9 @@ done
 
 for run in "sphere 0" "euclidean 0" "lorentz 0" "euclidean 0.2" "lorentz 0.2"; do
   set -- $run
-  sbatch jobs/train.sh model.geometry=$1 loss.entail_weight=$2 optim.epochs=0 paths.out="./output/training/CLIP_MERU/val_pre_train" 
+  for seed in 33 42; do
+    sbatch jobs/train.sh model.geometry=$1 loss.entail_weight=$2 seed=$seed paths.out="./output/training/CLIP_MERU/geometry"
+  done
 done
 
 ```

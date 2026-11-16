@@ -47,7 +47,7 @@ selection:
     spine: "study_text.str.contains('SERV[Iİ]KAL|LOMBER|LOMBOSAKRAL|TORAKAL|DORSAL|SAKRAL|OMURGA|SP[Iİ]NAL|VERTEB|SPINE')"
                                         # a study is marked spine if any of its series matches
     is_3d: "MRAcquisitionType == '3D'"
-                                        # check if study is high-resolution/3D study
+                                        # check if scan is high-resolution/3D scan
     is_axial: "acquisition_plane == 'AXIAL'"
                                         # check if acquisition plane is axial
     swi_processed: "~SeriesDescription.fillna('').str.contains('(?i)(?:^|[^a-z])(?:pha|mip|min.?ip|mag)')"

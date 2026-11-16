@@ -136,7 +136,7 @@ def write_study(shards: Path, item: dict, embs: dict | None, brain_frac: dict | 
 def _identity(x):
     return x
 
-def encode_step(cfg):
+def encode_step(cfg):   
     """ encode downloaded studies into one shard per study, write metadata as attributes """
     selected = pd.read_csv(cfg.paths.selection)
     shards = Path(cfg.paths.shards)

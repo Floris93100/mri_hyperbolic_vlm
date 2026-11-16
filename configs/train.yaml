@@ -42,7 +42,7 @@ loss:
 optim:
   batch_size: 256
   epochs: 20
-  lr: 3e-4                              # main learning rate
+  lr: 1e-3                              # main learning rate
   text_lr: 1e-5                         # lr for fine-tuning the text encoder
   weight_decay: 0.2                     # weight decay
   warmup_steps: 500                     # warm-up steps
