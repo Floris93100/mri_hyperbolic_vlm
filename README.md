@@ -1,3 +1,5 @@
+job files only used for specifying logs output directory and GPU, all can be run with python pipeline.py or python main.py 
+
 ```
 
 module load 2025
@@ -45,5 +47,7 @@ for run in "sphere 0" "euclidean 0" "lorentz 0" "euclidean 0.2" "lorentz 0.2"; d
     sbatch jobs/train.sh model.geometry=$1 loss.entail_weight=$2 seed=$seed paths.out="./output/training/CLIP_MERU/geometry"
   done
 done
+
+sbatch jobs/eval.sh mode=eval paths.out="./output/results/CLIP_MERU" run_name=zero_shot_retrieval
 
 ```

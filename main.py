@@ -5,6 +5,7 @@ from pathlib import Path
 from hydra.core.hydra_config import HydraConfig
 
 from train import train
+from evaluate import evaluate
 
 
 
@@ -24,9 +25,14 @@ def main(cfg):
 
         tracker.start()
     
+    out = Path(HydraConfig.get().runtime.output_dir)
     if cfg.mode == "train":
-        train(cfg, Path(HydraConfig.get().runtime.output_dir))
-    
+        train(cfg, out)
+    elif cfg.mode == "eval":
+        evaluate(cfg, out)
+    else:
+        raise ValueError(f"Unknown mode {cfg.mode}")
+
     if cfg.carbon_tracking.enabled:
         emissions: float = tracker.stop()
         print(f"Estimated CO2 emissions: {emissions:.3f} kg")
