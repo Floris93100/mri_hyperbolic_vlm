@@ -1,5 +1,5 @@
 seed: 14                                # training seed
-run_name: ${model.geometry}_ent${loss.entail_weight}_lr${optim.lr}_s${seed}
+run_name: ${model.geometry}_ent${loss.entail_weight}_${model.fusion}_lr${optim.lr}_s${seed}
                                         # run name
 mode: train                             # train | eval
 
@@ -27,6 +27,9 @@ data:
 
 model:
   geometry: lorentz                     # sphere | euclidean | lorentz
+  fusion: mean                          # mean | attention | selfattention
+  fusion_hidden: 128                     # L in gated attention
+  fusion_heads: 8                       # transformer heads in self-attention
   dim: 512                              # dimension (d)
   text_encoder: microsoft/BiomedVLP-CXR-BERT-specialized 
                                         # (from MR-RATE)
@@ -62,11 +65,11 @@ eval:
                                         # classes dropped by MR-RATE, only used for group score
   split: test                           # val | test 
   runs:                                 # run folder with models
-    sphere:  ./output/training/CLIP_MERU/geometry/sphere_ent0_lr0.001_s*/*
-    euc_con: ./output/training/CLIP_MERU/geometry/euclidean_ent0_lr0.001_s*/*
-    lor_con: ./output/training/CLIP_MERU/geometry/lorentz_ent0_lr0.001_s*/*
-    euc_full: ./output/training/CLIP_MERU/geometry/euclidean_ent0.2_lr0.001_s*/*
-    lor_full: ./output/training/CLIP_MERU/geometry/lorentz_ent0.2_lr0.001_s*/*
+    sphere:  ./output/training/CLIP_MERU/geometry/sphere_ent0_mean_lr0.001_s*/*
+    euc_con: ./output/training/CLIP_MERU/geometry/euclidean_ent0_mean_lr0.001_s*/*
+    lor_con: ./output/training/CLIP_MERU/geometry/lorentz_ent0_mean_lr0.001_s*/*
+    euc_full: ./output/training/CLIP_MERU/geometry/euclidean_ent0.2_mean_lr0.001_s*/*
+    lor_full: ./output/training/CLIP_MERU/geometry/lorentz_ent0.2_mean_lr0.001_s*/*
   contrasts: [[lor_full, euc_full], [lor_con, euc_con]]
                                         # differences measured with boostrap CI
   n_boot: 1000                          # bootstrap resamples

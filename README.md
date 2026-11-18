@@ -48,6 +48,24 @@ for run in "sphere 0" "euclidean 0" "lorentz 0" "euclidean 0.2" "lorentz 0.2"; d
   done
 done
 
-sbatch jobs/eval.sh mode=eval paths.out="./output/results/CLIP_MERU" run_name=zero_shot_retrieval
+sbatch jobs/eval.sh mode=eval paths.out="./output/results/CLIP_MERU" run_name=classification_retrieval
+
+for run in "euclidean 0.2" "lorentz 0.2"; do
+  set -- $run
+  for fusion in "attention" "selfattention"; do
+    for seed in 14 33 42; do
+      sbatch jobs/train_fusion.sh model.geometry=$1 model.fusion=$fusion loss.entail_weight=$2 seed=$seed paths.out="./output/training/CLIP_MERU/fusion"
+    done
+  done
+done
+
+for run in "sphere 0" "euclidean 0.2" "lorentz 0.2"; do
+  set -- $run
+  for d in 16 32 128; do
+    for seed in 14 33 42; do
+      sbatch jobs/train.sh model.geometry=$1 loss.entail_weight=$2 model.dim=$d seed=$seed paths.out="./output/training/CLIP_MERU/dimensions"
+    done
+  done
+done
 
 ```
