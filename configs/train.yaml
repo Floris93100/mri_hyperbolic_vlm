@@ -28,7 +28,7 @@ data:
 model:
   geometry: lorentz                     # sphere | euclidean | lorentz
   fusion: mean                          # mean | attention | selfattention
-  fusion_hidden: 128                     # L in gated attention
+  fusion_hidden: 128                    # L in gated attention
   fusion_heads: 8                       # transformer heads in self-attention
   dim: 512                              # dimension (d)
   text_encoder: microsoft/BiomedVLP-CXR-BERT-specialized 

@@ -36,7 +36,7 @@ def find_runs(patterns):
 
 
 def load_labels(cfg, uids, classes):
-    """Group labels (majority vote), class labels (Qwen) and patient ids, in loader order"""
+    """Group labels, class labels and patient ids, in loader order"""
     y_group = pd.read_csv(cfg.paths.group_labels, index_col="study_uid").reindex(uids)[list(cfg.eval.groups)]
     y_class = pd.read_csv(cfg.paths.class_labels, index_col="study_uid").reindex(uids)[classes]
     patients = pd.read_csv(Path(cfg.paths.meta) / "splits.csv", index_col="study_uid").patient_uid.reindex(uids)
@@ -83,7 +83,7 @@ def evaluate(cfg, out: Path):
                                         # identical report texts share an id
     print(1 - len(np.unique(text_ids)) / len(text_ids), "fraction of repeated reports in the test set")
     
-    # zero-shot retrieval and R@k                                
+    # classification and R@k                                
     rows, scores = [], {}
     for run, patterns in cfg.eval.runs.items():
         dirs = find_runs(patterns)

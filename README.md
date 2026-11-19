@@ -48,7 +48,6 @@ for run in "sphere 0" "euclidean 0" "lorentz 0" "euclidean 0.2" "lorentz 0.2"; d
   done
 done
 
-sbatch jobs/eval.sh mode=eval paths.out="./output/results/CLIP_MERU" run_name=classification_retrieval
 
 for run in "euclidean 0.2" "lorentz 0.2"; do
   set -- $run
@@ -63,9 +62,18 @@ for run in "sphere 0" "euclidean 0.2" "lorentz 0.2"; do
   set -- $run
   for d in 16 32 128; do
     for seed in 14 33 42; do
-      sbatch jobs/train.sh model.geometry=$1 loss.entail_weight=$2 model.dim=$d seed=$seed paths.out="./output/training/CLIP_MERU/dimensions"
+      sbatch jobs/train_dim.sh model.geometry=$1 loss.entail_weight=$2 model.dim=$d seed=$seed paths.out="./output/training/CLIP_MERU/dimensions"
     done
   done
 done
 
+for run in "sphere 0" "euclidean 0" "lorentz 0"; do
+  set -- $run
+    for seed in 14 33 42; do
+      sbatch jobs/train.sh model.geometry=$1 model.fusion=selfattention loss.entail_weight=$2 seed=$seed paths.out="./output/training/CLIP_MERU/geometry"
+  done
+done
+
+nog aanpassen:
+sbatch jobs/eval.sh mode=eval paths.out="./output/results/CLIP_MERU" run_name=classification_retrieval
 ```
