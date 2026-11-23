@@ -1,38 +1,17 @@
-import glob
 import json
-import torch
 import numpy as np
 import pandas as pd
+import torch
 
 from pathlib import Path
-from omegaconf import OmegaConf
+from types import SimpleNamespace
 from transformers import BertTokenizerFast
 
-from mri_hyp_vlm.model import VLM
+from mri_hyp_vlm.analysis import runs
 from mri_hyp_vlm.dataset import make_loader
 from mri_hyp_vlm.metrics import (auroc_columns, class_scores, embed_images, embed_reports, embed_sentences,
                                  group_scores, paired_bootstrap, recall_at_k)
 
-
-
-def load_model(run_dir, device):
-    """Trained model of one run, built from the run's own config"""
-    used_cfg = OmegaConf.load(Path(run_dir) / ".hydra" / "config.yaml")
-    model = VLM(used_cfg).to(device)
-    model.load_state_dict(torch.load(Path(run_dir) / "last.pt", map_location=device))
-    return model.eval()
-
-
-def find_runs(patterns):
-    """Latest finished run per seed folder (last time folder with last.pt), sorted by seed folder"""
-    patterns = [patterns] if isinstance(patterns, str) else patterns
-    latest = {}
-    for d in sorted((d for p in patterns for d in glob.glob(p)), key=lambda d: Path(d).name):
-                                        # time folders YYYYMMDD-HHMMSS sort in time order
-        if (Path(d) / "last.pt").exists():
-            latest[Path(d).parent.name] = d
-                                        # a later time overwrites an earlier one
-    return [latest[k] for k in sorted(latest)]
 
 
 def load_labels(cfg, uids, classes):
@@ -52,6 +31,46 @@ def train_prevalence(cfg, classes):
                                         # pi_c = #positive / #labelled train studies
     return pi_c
 
+
+def setup(cfg):
+    """load context and setup for analyses"""
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    tokenizer = BertTokenizerFast.from_pretrained(cfg.model.text_encoder, do_lower_case=True)
+    prompt_file = json.load(open(cfg.paths.prompts))
+    prompts = prompt_file["pathologies"]
+    names = list(prompts)               # all prompt classes
+    groups = json.load(open(cfg.paths.groups))
+    classes = [n for n in names if n not in groups["PP_Spinal"] and n not in cfg.eval.drop_classes]
+
+    context = SimpleNamespace(
+        device=device, 
+        tokenizer=tokenizer,
+        val_loader=make_loader(cfg, "val", tokenizer, train=False),
+        loader=make_loader(cfg, cfg.eval.split, tokenizer, train=False),
+                                        # the split that is scored (eval.split)
+        prompts=prompts, 
+        group_prompts=prompt_file.get("groups", {}),
+                                        # group sentence pairs, only needed by hierarchy
+        groups=groups, 
+        group_names=list(cfg.eval.groups),
+        names=names, 
+        classes=classes, 
+        keep=[names.index(n) for n in classes],
+        ks=list(cfg.eval.ks), 
+        n_boot=cfg.eval.n_boot, 
+        cache={},
+    )
+    
+    context.y_group, context.y_class, context.patients = load_labels(cfg, context.loader.dataset.uids, classes)
+    context.y_cgroup = ablations.groups_from_classes(context)
+                                        # group truth from the per-class labels
+    context.prevalence = train_prevalence(cfg, classes)
+    context.text_ids = pd.factorize(context.loader.dataset.text)[0]
+                                        # identical report texts share an id
+    print(1 - len(np.unique(context.text_ids)) / len(context.text_ids), f"fraction of repeated reports in {cfg.eval.split}")
+    return context
+
+
 @torch.no_grad()
 def score_run(model, tokenizer, val_loader, test_loader, prompts, names, device):
     """Standardized class scores on test (val statistics) and the test image-report similarity"""
@@ -66,68 +85,59 @@ def score_run(model, tokenizer, val_loader, test_loader, prompts, names, device)
     return s.cpu().numpy(), sim
 
 
-def evaluate(cfg, out: Path):
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    tokenizer = BertTokenizerFast.from_pretrained(cfg.model.text_encoder, do_lower_case=True)
-    val_loader = make_loader(cfg, "val", tokenizer, train=False)
-    test_loader = make_loader(cfg, cfg.eval.split, tokenizer, train=False)
-
-    prompts = json.load(open(cfg.paths.prompts))["pathologies"]
-    groups = json.load(open(cfg.paths.groups))
-    names = list(prompts)               # all prompt classes
-    classes = [n for n in names if n not in groups["PP_Spinal"] and n not in cfg.eval.drop_classes]
-    keep = [names.index(n) for n in classes]
-    
-    y_group, y_class, patients = load_labels(cfg, test_loader.dataset.uids, classes)
-    text_ids = pd.factorize(test_loader.dataset.text)[0]
-                                        # identical report texts share an id
-    print(1 - len(np.unique(text_ids)) / len(text_ids), "fraction of repeated reports in the test set")
-    
-    # classification and R@k                                
+def classification_retrieval(cfg, ctx, runs, out):
+    """classification group/class AUROC and R@K per seed, returns the per-seed results and the scores"""
     rows, scores = [], {}
-    for run, patterns in cfg.eval.runs.items():
-        dirs = find_runs(patterns)
+    for run, dirs in runs.items():
         print(f"{run}: {len(dirs)} runs", *dirs, sep="\n  ")
-        
         scores[run] = {"group": [], "class": []}
+        
         for run_dir in dirs:
-            model = load_model(run_dir, device)
+            model = load_model(run_dir, ctx.device)
             
-            s, sim = score_run(model, tokenizer, val_loader, test_loader, prompts, names, device)
-            s_group = group_scores(s, names, groups, cfg.eval.groups)
-            s_class = s[:, keep]
+            s, sim = score_run(model, ctx.tokenizer, ctx.val_loader, ctx.loader, ctx.prompts, ctx.names, ctx.device)
             
-            auc_group = auroc_columns(y_group, s_group)
-            auc_class = auroc_columns(y_class, s_class)
+            s_group = group_scores(s, ctx.names, ctx.groups, ctx.group_names)
+            s_class = s[:, ctx.keep]
+            
+            auc_group = auroc_columns(ctx.y_group, s_group)
+            auc_class = auroc_columns(ctx.y_class, s_class)
+            
+            recall = recall_at_k(sim, ctx.text_ids, ctx.ks)
             
             rows.append({
-                "run": run, 
+                "run": run,
                 "dir": run_dir,
-                "macro_auroc": np.nanmean(auc_group),         
-                "class_macro_auroc": np.nanmean(auc_class),   
-                **dict(zip(cfg.eval.groups, auc_group)), 
-                **dict(zip(classes, auc_class)),
-                **recall_at_k(sim, text_ids, cfg.eval.ks)
+                "macro_auroc": np.nanmean(auc_group),
+                "class_macro_auroc": np.nanmean(auc_class),
+                **dict(zip(ctx.group_names, auc_group)),
+                **dict(zip(ctx.classes, auc_class)),
+                **recall
             })
             
             scores[run]["group"].append(s_group)
             scores[run]["class"].append(s_class)
             
+            
             print(f"{run} {run_dir}: macro AUROC {rows[-1]['macro_auroc']:.4f}")
+            
             del model, sim
             torch.cuda.empty_cache()
-        
+
     per_seed = pd.DataFrame(rows)
     per_seed.to_csv(out / "per_seed.csv", index=False)
     summary = per_seed.drop(columns="dir").groupby("run", sort=False).agg(["mean", "std"])
                                     # mean and std over all seeds
     summary.to_csv(out / "summary.csv")
-    
-    # seed-averaged difference and paired bootstrap CI
+    return per_seed, scores
+
+
+def bootstrap_contrasts(cfg, ctx, per_seed, scores, out):
+    """Seed-averaged difference and paired bootstrap CI"""
     levels = [
-        ("group", y_group, list(cfg.eval.groups), "macro_auroc"),
+        ("group", ctx.y_group, ctx.group_names, "macro_auroc"),     
                                         # 7 PP groups
-        ("class", y_class, classes, "class_macro_auroc")
+        ("class", ctx.y_class, ctx.classes, "class_macro_auroc"),   
                                         # 27 classes
     ]
     
@@ -135,27 +145,54 @@ def evaluate(cfg, out: Path):
     for a, b in cfg.eval.contrasts:
         for level, y, keys, macro in levels:
             draws = paired_bootstrap(
-                                    y, 
-                                    np.stack(scores[a][level]), 
-                                    np.stack(scores[b][level]),
-                                    patients, cfg.eval.n_boot
-                                )       # (n_boot, K)
+                y, 
+                np.stack(scores[a][level]), 
+                np.stack(scores[b][level]),
+                ctx.patients, 
+                cfg.eval.n_boot
+            )                           # (n_boot, K)
+            
             columns = {macro: np.nanmean(draws, axis=1), **dict(zip(keys, draws.T))}
                                         # macro difference = mean over columns within a resample
             for metric, d in columns.items():
                 va = per_seed.loc[per_seed.run == a, metric].to_numpy()
                 vb = per_seed.loc[per_seed.run == b, metric].to_numpy()
-                diff = va.mean() - vb.mean()            # seed-averaged difference on the full test set
                 
+                diff = va.mean() - vb.mean()            
+                                        # seed-averaged difference on the full test set
                 lo, hi = np.nanpercentile(d, [2.5, 97.5])
                 
                 contrasts.append({
-                    "contrast": f"{a} - {b}", 
-                    "metric": metric, 
+                    "contrast": f"{a} - {b}",
+                    "metric": metric,
                     "diff": diff,
-                    "ci_low": lo, 
+                    "ci_low": lo,
                     "ci_high": hi,
                     "seeds_agree": bool(np.all(np.sign(va - vb) == np.sign(diff)))
-                    })
+                })
+                
     pd.DataFrame(contrasts).to_csv(out / "contrasts.csv", index=False)
-    
+
+
+def evaluate(cfg, out: Path):
+    todo = list(cfg.eval.analyses)
+
+    ctx = setup(cfg)
+    runs = {name: find_runs(patterns) for name, patterns in cfg.eval.runs.items()}
+
+    if "classification" in todo or "bootstrap" in todo:
+        per_seed, scores = classification_retrieval(cfg, ctx, runs, out)
+    if "bootstrap" in todo:
+        bootstrap_contrasts(cfg, ctx, per_seed, scores, out)
+    if "geometry" in todo:
+        ablations.geometry_check(cfg, ctx, runs, out)
+    if "hierarchy" in todo:
+        ablations.hierarchy(cfg, ctx, runs, out)
+    if "complexity" in todo:
+        ablations.complexity(cfg, ctx, runs, out)
+    if "sequences" in todo:
+        ablations.sequence_fusion(cfg, ctx, runs, out)
+    if "spatial" in todo:
+        ablations.spatial(cfg, ctx, runs, out)
+    else:
+        print(f"analyses {todo} not implemented")
