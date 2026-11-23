@@ -60,9 +60,9 @@ done
 
 for run in "sphere 0" "euclidean 0.2" "lorentz 0.2"; do
   set -- $run
-  for d in 16 32 128; do
+  for d in 16 32 128 512; do
     for seed in 14 33 42; do
-      sbatch jobs/train_dim.sh model.geometry=$1 loss.entail_weight=$2 model.dim=$d seed=$seed paths.out="./output/training/CLIP_MERU/dimensions"
+      sbatch jobs/train_dim.sh model.geometry=$1 loss.entail_weight=$2 model.dim=$d seed=$seed paths.out="./output/training/CLIP_MERU/dimensions" 'run_name=${model.geometry}_ent${loss.entail_weight}_${model.fusion}_d${model.dim}_lr${optim.lr}_s${seed}'
     done
   done
 done
@@ -74,6 +74,36 @@ for run in "sphere 0" "euclidean 0" "lorentz 0"; do
   done
 done
 
-nog aanpassen:
-sbatch jobs/eval.sh mode=eval paths.out="./output/results/CLIP_MERU" run_name=classification_retrieval
+sbatch jobs/eval.sh mode=eval eval.split=test 'eval.analyses=[classification,bootstrap,geometry]' hydra.run.dir="./output/results/CLIP_MERU/geometry" 
+
+sbatch jobs/eval.sh mode=eval eval.split=test 'eval.analyses=[classification]' hydra.run.dir="./output/results/CLIP_MERU/fusion" \
+'~eval.runs' \
++eval.runs.euc_att='./output/training/CLIP_MERU/fusion/euclidean_ent0.2_attention_lr0.001_s*/*' \
++eval.runs.euc_mean='./output/training/CLIP_MERU/fusion/euclidean_ent0.2_mean_lr0.001_s*/*' \
++eval.runs.euc_selfatt='./output/training/CLIP_MERU/fusion/euclidean_ent0.2_selfattention_lr0.001_s*/*' \
++eval.runs.lor_att='./output/training/CLIP_MERU/fusion/lorentz_ent0.2_attention_lr0.001_s*/*' \
++eval.runs.lor_mean='./output/training/CLIP_MERU/fusion/lorentz_ent0.2_mean_lr0.001_s*/*' \
++eval.runs.lor_selfatt='./output/training/CLIP_MERU/fusion/lorentz_ent0.2_selfattention_lr0.001_s*/*'
+
+sbatch jobs/eval.sh mode=eval eval.split=test hydra.run.dir="./output/results/CLIP_MERU/dimensions" \
+'~eval.runs' \
++eval.runs.euc_d16='./output/training/CLIP_MERU/dimensions/euclidean_ent0.2_mean_d16_lr0.001_s*/*' \
++eval.runs.euc_d32='./output/training/CLIP_MERU/dimensions/euclidean_ent0.2_mean_d32_lr0.001_s*/*' \
++eval.runs.euc_d128='./output/training/CLIP_MERU/dimensions/euclidean_ent0.2_mean_d128_lr0.001_s*/*' \
++eval.runs.euc_d512='./output/training/CLIP_MERU/dimensions/euclidean_ent0.2_mean_d512_lr0.001_s*/*' \
++eval.runs.lor_d16='./output/training/CLIP_MERU/dimensions/lorentz_ent0.2_mean_d16_lr0.001_s*/*' \
++eval.runs.lor_d32='./output/training/CLIP_MERU/dimensions/lorentz_ent0.2_mean_d32_lr0.001_s*/*' \
++eval.runs.lor_d128='./output/training/CLIP_MERU/dimensions/lorentz_ent0.2_mean_d128_lr0.001_s*/*' \
++eval.runs.lor_d512='./output/training/CLIP_MERU/dimensions/lorentz_ent0.2_mean_d512_lr0.001_s*/*' \
++eval.runs.sph_d16='./output/training/CLIP_MERU/dimensions/sphere_ent0_mean_d16_lr0.001_s*/*' \
++eval.runs.sph_d32='./output/training/CLIP_MERU/dimensions/sphere_ent0_mean_d32_lr0.001_s*/*' \
++eval.runs.sph_d128='./output/training/CLIP_MERU/dimensions/sphere_ent0_mean_d128_lr0.001_s*/*' \
++eval.runs.sph_d512='./output/training/CLIP_MERU/dimensions/sphere_ent0_mean_d512_lr0.001_s*/*' \
+eval.contrasts='[[lor_d16, euc_d16], [lor_d32, euc_d32], [lor_d128, euc_d128], [lor_d512, euc_d512]]'
+
+
+
+to do:
+python main.py mode=eval eval.split=val 'eval.analyses=[hierarchy,complexity,fusion,spatial]' 
+
 ```

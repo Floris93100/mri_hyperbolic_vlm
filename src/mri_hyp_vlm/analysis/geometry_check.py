@@ -3,7 +3,7 @@ import pandas as pd
 import torch
 
 from mri_hyp_vlm.geometry import EPS, exp_map0, origin_distance, similarity, time_component
-from mri_hyp_vlm.metrics import auroc_columns, group_scores, paired_bootstrap, recall_at_k
+from mri_hyp_vlm.metrics import auroc_columns, group_scores, recall_at_k
 from mri_hyp_vlm.analysis.runs import encode_run, z_img, z_txt, scores, ci 
 
 
@@ -96,7 +96,7 @@ def geometry_check(cfg, ctx, runs, out):
             }
             
             if r.geometry == "lorentz":
-                v_i = r.alpha_i * r.img, 
+                v_i = r.alpha_i * r.img
                 v_t = r.alpha_t * r.rep # tangent vectors at the origin
                 
                 j = torch.randperm(len(v_t), generator=torch.Generator().manual_seed(0)).to(v_t.device)
@@ -118,7 +118,7 @@ def geometry_check(cfg, ctx, runs, out):
     pd.concat(radii).to_csv(out / "radii.csv", index=False)
 
     # removing the exponential map: kappa = -||alpha u_i - alpha u_t||
-    rows, contrasts = [], []
+    rows = []
     for name in cfg.eval.no_expmap_runs:
         
         s_l, s_e = [], []

@@ -27,7 +27,7 @@ data:
 
 model:
   geometry: lorentz                     # sphere | euclidean | lorentz
-  fusion: mean                          # mean | attention | selfattention
+  fusion: mean                          # selfattention | attention | selfattention
   fusion_hidden: 128                    # L in gated attention
   fusion_heads: 8                       # transformer heads in self-attention
   dim: 512                              # dimension (d)
@@ -57,6 +57,8 @@ optim:
   adam_b2: 0.98                         # beta_2
 
 eval:
+  analyses: [classification, bootstrap] # classification| bootstrap | geometry | hierarchy 
+                                        # | complexity | sequences | spatial
   groups: [PP_Cerebrovascular, PP_Neoplastic, PP_Neurodegenerative, PP_Cystic_developmental,
            PP_Infectious, PP_Inflammatory, PP_Unspecific_bucket]
                                         # Pathophysiology groups to evaluate on
@@ -65,13 +67,24 @@ eval:
                                         # classes dropped by MR-RATE, only used for group score
   split: test                           # val | test 
   runs:                                 # run folder with models
-    sphere:  ./output/training/CLIP_MERU/geometry/sphere_ent0_mean_lr0.001_s*/*
-    euc_con: ./output/training/CLIP_MERU/geometry/euclidean_ent0_mean_lr0.001_s*/*
-    lor_con: ./output/training/CLIP_MERU/geometry/lorentz_ent0_mean_lr0.001_s*/*
-    euc_full: ./output/training/CLIP_MERU/geometry/euclidean_ent0.2_mean_lr0.001_s*/*
-    lor_full: ./output/training/CLIP_MERU/geometry/lorentz_ent0.2_mean_lr0.001_s*/*
+    sphere:  ./output/training/CLIP_MERU/geometry/sphere_ent0_selfattention_lr0.001_s*/*
+    euc_con: ./output/training/CLIP_MERU/geometry/euclidean_ent0_selfattention_lr0.001_s*/*
+    lor_con: ./output/training/CLIP_MERU/geometry/lorentz_ent0_selfattention_lr0.001_s*/*
+    euc_full: ./output/training/CLIP_MERU/geometry/euclidean_ent0.2_selfattention_lr0.001_s*/*
+    lor_full: ./output/training/CLIP_MERU/geometry/lorentz_ent0.2_selfattention_lr0.001_s*/*
   contrasts: [[lor_full, euc_full], [lor_con, euc_con]]
                                         # differences measured with boostrap CI
+  ablation_runs: [euc_con, euc_full, lor_full]      
+                                        # hierarchy, complexity, fusion, spatial
+  geometry_runs: [euc_full, lor_con, lor_full]      
+                                        # radii, cones, distortion
+  no_expmap_runs: [lor_con, lor_full]   # curvature trajectory, no exponential map
+  extent:                               # extent of finding (focal or large)
+    focal: [Lacunar infarct, Microhemorrhage, Cavernoma, Aneurysm, Metastasis, Schwannoma, Pituitary adenoma,
+            Pineal cyst, Rathke cleft cyst, Choroid plexus cyst, Cavum septum pellucidum, Demyelination,
+            Gliosis, Empty sella, Chiari malformation]
+    large: [Subdural hematoma, Watershed infarct, Meningioma, Glioma, Arachnoid cyst, Mega cisterna magna,
+            Edema, Encephalomalacia, Cerebral atrophy, Cerebellar degeneration]
   n_boot: 1000                          # bootstrap resamples
   ks: [1, 5, 10]                        # R@K
 

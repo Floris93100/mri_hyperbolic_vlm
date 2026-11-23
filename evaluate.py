@@ -7,10 +7,15 @@ from pathlib import Path
 from types import SimpleNamespace
 from transformers import BertTokenizerFast
 
-from mri_hyp_vlm.analysis import runs
+from mri_hyp_vlm.analysis.runs import load_model, find_runs, groups_from_classes
 from mri_hyp_vlm.dataset import make_loader
 from mri_hyp_vlm.metrics import (auroc_columns, class_scores, embed_images, embed_reports, embed_sentences,
                                  group_scores, paired_bootstrap, recall_at_k)
+from mri_hyp_vlm.analysis.geometry_check import geometry_check
+from mri_hyp_vlm.analysis.hierarchy_errors import hierarchy
+from mri_hyp_vlm.analysis.sequence_drop import sequence_drop
+from mri_hyp_vlm.analysis.spatial import spatial
+from mri_hyp_vlm.analysis.complexity import complexity
 
 
 
@@ -62,7 +67,7 @@ def setup(cfg):
     )
     
     context.y_group, context.y_class, context.patients = load_labels(cfg, context.loader.dataset.uids, classes)
-    context.y_cgroup = ablations.groups_from_classes(context)
+    context.y_cgroup = groups_from_classes(context)
                                         # group truth from the per-class labels
     context.prevalence = train_prevalence(cfg, classes)
     context.text_ids = pd.factorize(context.loader.dataset.text)[0]
@@ -185,14 +190,12 @@ def evaluate(cfg, out: Path):
     if "bootstrap" in todo:
         bootstrap_contrasts(cfg, ctx, per_seed, scores, out)
     if "geometry" in todo:
-        ablations.geometry_check(cfg, ctx, runs, out)
+        geometry_check(cfg, ctx, runs, out)
     if "hierarchy" in todo:
-        ablations.hierarchy(cfg, ctx, runs, out)
+        hierarchy(cfg, ctx, runs, out)
     if "complexity" in todo:
-        ablations.complexity(cfg, ctx, runs, out)
+        complexity(cfg, ctx, runs, out)
     if "sequences" in todo:
-        ablations.sequence_fusion(cfg, ctx, runs, out)
+        sequence_drop(cfg, ctx, runs, out)
     if "spatial" in todo:
-        ablations.spatial(cfg, ctx, runs, out)
-    else:
-        print(f"analyses {todo} not implemented")
+        spatial(cfg, ctx, runs, out)

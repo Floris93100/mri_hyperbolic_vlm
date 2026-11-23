@@ -45,7 +45,8 @@ def encode_run(ctx, run_dir):
                                         # (N, d) studies of eval.split
             img_val=image_u(model, ctx.val_loader, ctx.device),     
                                         # (N_val, d) for standardizing
-            rep=torch.cat([text(ctx, model, [t]) for _, _, t in ctx.loader]),
+            rep=torch.cat([model.text(t.to(ctx.device)).float() for _, _, t in ctx.loader]),
+                                        # loader already tokenized (truncated to max_tokens)
                                         # (N, d) each study's own report
             pos=text(ctx, model, [ctx.prompts[n]["positive"] for n in ctx.names]),
             neg=text(ctx, model, [ctx.prompts[n]["negative"] for n in ctx.names]),
