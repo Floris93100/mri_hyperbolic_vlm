@@ -24,11 +24,16 @@ def spatial(cfg, ctx, runs, out):
     untagged = [n for n in ctx.classes if n not in tag]
     if untagged:
         print("no extent tag for:", untagged)
+
+    side_of = {t: side for side, tags in cfg.eval.extent_test.items() for t in tags}
+    side = np.array([side_of.get(tag.get(n)) for n in ctx.classes], dtype=object)
+                                        # small / large / None (variant, untagged)
+    small, large = side == "small", side == "large"
     
     n_pos = np.nansum(ctx.y_class, axis=0)
     n_known = (~np.isnan(ctx.y_class)).sum(0)
 
-    tables = []
+    tables, gaps = [], []
     for name in cfg.eval.ablation_runs:
         
         auc, ap = [], []
@@ -43,6 +48,7 @@ def spatial(cfg, ctx, runs, out):
             "run": name, 
             "class": ctx.classes, 
             "extent": [tag.get(n) for n in ctx.classes],
+            "test": side,
             "train_prevalence": ctx.prevalence, 
             "n_known": n_known.astype(int),
             "n_pos": n_pos.astype(int),
@@ -50,7 +56,21 @@ def spatial(cfg, ctx, runs, out):
             "auroc_sd": np.std(auc, axis=0, ddof=1),
             "ap_skill_mean": np.mean(ap, axis=0)
         }))
+
+        for metric, m in (("auroc", np.array(auc)), ("ap_skill", np.array(ap))):
+            gap = np.nanmean(m[:, small], 1) - np.nanmean(m[:, large], 1)
+                                        # mean over small classes - mean over large classes, per seed
+            gaps.append({
+                "run": name,
+                "metric": metric,
+                "n_small": int(small.sum()),
+                "n_large": int(large.sum()),
+                "gap_mean": gap.mean(),
+                "gap_sd": gap.std(ddof=1),
+                "seeds_agree": bool(np.all(np.sign(gap) == np.sign(gap.mean())))
+            })
         
     table = pd.concat(tables).dropna(subset=["extent"])
     table.to_csv(out / "spatial_per_class.csv", index=False)
     table.groupby(["run", "extent"], sort=False)[["auroc_mean", "ap_skill_mean"]].agg(["mean", "std", "count"]).to_csv(out / "spatial.csv")
+    pd.DataFrame(gaps).to_csv(out / "spatial_gap.csv", index=False)

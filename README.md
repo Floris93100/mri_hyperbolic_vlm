@@ -102,8 +102,6 @@ sbatch jobs/eval.sh mode=eval eval.split=test hydra.run.dir="./output/results/CL
 eval.contrasts='[[lor_d16, euc_d16], [lor_d32, euc_d32], [lor_d128, euc_d128], [lor_d512, euc_d512]]'
 
 
-
-to do:
-python main.py mode=eval eval.split=val 'eval.analyses=[hierarchy,complexity,fusion,spatial]' 
+sbatch jobs/eval.sh mode=eval eval.split=val 'eval.analyses=[hierarchy,complexity,sequences,spatial]' hydra.run.dir="./output/results/CLIP_MERU/ablations"
 
 ```

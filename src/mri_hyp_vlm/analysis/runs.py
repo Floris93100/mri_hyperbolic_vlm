@@ -50,8 +50,8 @@ def encode_run(ctx, run_dir):
                                         # (N, d) each study's own report
             pos=text(ctx, model, [ctx.prompts[n]["positive"] for n in ctx.names]),
             neg=text(ctx, model, [ctx.prompts[n]["negative"] for n in ctx.names]),
-            gpos=text(ctx, model, [ctx.group_prompts[g]["positive"] for g in ctx.group_names]) if ctx.group_prompts else None,
-            gneg=text(ctx, model, [ctx.group_prompts[g]["negative"] for g in ctx.group_names]) if ctx.group_prompts else None,
+            gpos=text(ctx, model, [ctx.group_prompts[g]["positive"] for g in ctx.group_prompts]) if ctx.group_prompts else None,
+            gneg=text(ctx, model, [ctx.group_prompts[g]["negative"] for g in ctx.group_prompts]) if ctx.group_prompts else None,
         )
         
         del model
@@ -89,11 +89,11 @@ def scores(r, u_img, u_pos, u_neg, u_img_val, geometry=None):
     return scores
 
 
-def groups_from_classes(ctx):
+def groups_from_classes(y, names, groups, group_names):
     """Group truth from the per-class labels, positive if any member class is"""
-    y = pd.DataFrame(ctx.y_class, columns=ctx.classes)
-    return np.stack([y[[n for n in ctx.groups[g] if n in ctx.classes]].max(axis=1, skipna=True).to_numpy()
-                     for g in ctx.group_names], axis=1)
+    y = pd.DataFrame(y, columns=names)
+    return np.stack([y[[n for n in groups[g] if n in names]].max(axis=1, skipna=True).to_numpy()
+                     for g in group_names], axis=1)
 
 
 @torch.no_grad()

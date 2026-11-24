@@ -5,7 +5,7 @@ import torch
 
 from pathlib import Path
 from types import SimpleNamespace
-from transformers import BertTokenizerFast
+from transformers import BertTokenizerFast # type: ignore
 
 from mri_hyp_vlm.analysis.runs import load_model, find_runs, groups_from_classes
 from mri_hyp_vlm.dataset import make_loader
@@ -66,8 +66,10 @@ def setup(cfg):
         cache={},
     )
     
+    context.y_names = pd.read_csv(cfg.paths.class_labels, index_col="study_uid").reindex(context.loader.dataset.uids)[context.names].to_numpy(float)
+                                        # labels for all prompt classes
     context.y_group, context.y_class, context.patients = load_labels(cfg, context.loader.dataset.uids, classes)
-    context.y_cgroup = groups_from_classes(context)
+    context.y_cgroup = groups_from_classes(context.y_class, context.classes, context.groups, context.group_names)
                                         # group truth from the per-class labels
     context.prevalence = train_prevalence(cfg, classes)
     context.text_ids = pd.factorize(context.loader.dataset.text)[0]

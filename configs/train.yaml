@@ -13,6 +13,8 @@ paths:
   prompts: ./data/meta/pathologies.json # pathology positive / negative sentence (from MR-RATE) with appended prompts
   groups: ./data/meta/splits_merged_majority/group_definitions.json              
                                         # PP group to member pathologies (from MR-RATE)
+  hierarchy_groups: ./data/meta/snomed_group_definitions.json
+                                        # SNOMED CT group to member pathologies
   group_labels: ./data/meta/splits_merged_majority/mrrate_merged_labels.csv    
                                         # majority-vote group labels (from MR-RATE)
   class_labels: ./data/meta/pathology_labels/mrrate_labels.csv
@@ -79,12 +81,17 @@ eval:
   geometry_runs: [euc_full, lor_con, lor_full]      
                                         # radii, cones, distortion
   no_expmap_runs: [lor_con, lor_full]   # curvature trajectory, no exponential map
-  extent:                               # extent of finding (focal or large)
-    focal: [Lacunar infarct, Microhemorrhage, Cavernoma, Aneurysm, Metastasis, Schwannoma, Pituitary adenoma,
-            Pineal cyst, Rathke cleft cyst, Choroid plexus cyst, Cavum septum pellucidum, Demyelination,
-            Gliosis, Empty sella, Chiari malformation]
-    large: [Subdural hematoma, Watershed infarct, Meningioma, Glioma, Arachnoid cyst, Mega cisterna magna,
-            Edema, Encephalomalacia, Cerebral atrophy, Cerebellar degeneration]
+  extent:                               # categories of findings
+    small_focal: [Lacunar infarct, Silent micro-hemorrhage of brain, Cavernous hemangioma, Intracranial aneurysm,
+                  Metastatic malignant neoplasm to brain, Schwannoma, Pituitary adenoma, Cyst of pineal gland,
+                  "Rathke's pouch cyst", Choroid plexus cyst, Demyelinating disease of central nervous system, Gliosis]
+    large_focal: [Intracranial meningioma, Glioma, Arachnoid cyst, Mega cisterna magna, Subdural intracranial hemorrhage,
+                  Watershed infarct, Encephalomalacia]
+    diffuse: [Cerebral atrophy, Cerebellar degeneration, Cerebral edema]
+    variant: [Chiari malformation, Empty sella syndrome, Structure of cave of septum pellucidum]
+  extent_test:                          # combined categories for size comparison
+    small: [small_focal]                
+    large: [large_focal, diffuse]
   n_boot: 1000                          # bootstrap resamples
   ks: [1, 5, 10]                        # R@K
 

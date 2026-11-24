@@ -1,47 +1,66 @@
+import json
 import numpy as np
 import pandas as pd
 
-from mri_hyp_vlm.metrics import auroc_columns, paired_bootstrap
-from mri_hyp_vlm.analysis.runs import encode_run, scores, ci
+from mri_hyp_vlm.metrics import auroc_columns
+from mri_hyp_vlm.analysis.runs import encode_run, scores, groups_from_classes
 
 
 
 def hierarchy(cfg, ctx, runs, out):
-    assert ctx.group_prompts, "add a 'groups' entry with the 7 PP group prompt pairs to the prompts file"
-    
+    groups = json.load(open(cfg.paths.hierarchy_groups))
+                                        # SNOMED group -> member classes
+    group_names = list(groups)
     col = {n: k for k, n in enumerate(ctx.classes)}
-    members = {g: [col[n] for n in ctx.groups[g] if n in col] for g in ctx.group_names}
+                                        # the 27 classes: top-1 class, HCA, severity
+    col_all = {n: k for k, n in enumerate(ctx.names)}
+                                        # all prompt classes: group truth and member max
+    members = {g: [col[n] for n in groups[g] if n in col] for g in group_names}
+    members_all = {g: [col_all[n] for n in groups[g]] for g in group_names}
+    group_idx = [list(ctx.group_prompts).index(g) for g in group_names]
+                                        # position of each group in the encoded group prompts
     
-    parent = np.array([next((k for k, g in enumerate(ctx.group_names) if c in members[g]), -1)
+    parent = np.array([next((k for k, g in enumerate(group_names) if c in members[g]), -1)
                        for c in range(len(ctx.classes))])
-                                        # group index of each class, -1 = in no PP group
+                                        # group index of each class, -1 = in no SNOMED group
+    y_cgroup = groups_from_classes(ctx.y_names, ctx.names, groups, group_names)
     y_class = np.nan_to_num(ctx.y_class) > 0
-    y_group = np.nan_to_num(ctx.y_cgroup) > 0
+    y_group = np.nan_to_num(y_cgroup) > 0
     
     pos = y_class.any(1)                # studies with at least one positive class
     in_pos_group = (parent[None, :] >= 0) & y_group[:, np.maximum(parent, 0)]
-                                        # (N, C): class c sits in a group that is positive for study i
+                                        # [i, c] is True when class c belongs to a group that is positive for study i
+                                        # used for sibling test
 
     auc_rows, grid_rows, contrasts = [], [], []
     for name in cfg.eval.ablation_runs:
         s_sent, s_memb = [], []
         for run_dir in runs[name]:
             r = encode_run(ctx, run_dir)
-            score_class = scores(r, r.img, r.pos, r.neg, r.img_val)[:, ctx.keep]       
-            score_group = scores(r, r.img, r.gpos, r.gneg, r.img_val)                 
-            score_member = np.stack([score_class[:, members[g]].max(1) for g in ctx.group_names], axis=1)
+            score_all = scores(r, r.img, r.pos, r.neg, r.img_val)
+                                        # all prompt classes
+            score_class = score_all[:, ctx.keep]
+            score_group = scores(r, r.img, r.gpos, r.gneg, r.img_val)[:, group_idx]
+            score_member = np.stack([score_all[:, members_all[g]].max(1) for g in group_names], axis=1)
                                         # max over the standardized member scores
             s_sent.append(score_group)
             s_memb.append(score_member)
-            auc_sent = auroc_columns(ctx.y_cgroup, score_group), 
-            auc_memb = auroc_columns(ctx.y_cgroup, score_member)
             
-            auc_rows += [{"run": name, "dir": run_dir, "group": g, "auroc_group_prompt": auc_sent[k],
-                          "auroc_members": auc_memb[k]} for k, g in enumerate(ctx.group_names)]
+            auc_sent = auroc_columns(y_cgroup, score_group)
+            auc_memb = auroc_columns(y_cgroup, score_member)
+            
+            auc_rows += [{
+                "run": name, 
+                "dir": run_dir, 
+                "group": g, 
+                "auroc_group_prompt": auc_sent[k],
+                "auroc_members": auc_memb[k]
+                } for k, g in enumerate(group_names)
+            ]
 
             # 3 x 2 grid: top-1 class correct / sibling / other  x  top-1 group correct / wrong
             i = np.arange(len(y_class))
-            c_hat,  = score_class.argmax(1)
+            c_hat = score_class.argmax(1)
             g_hat = score_group.argmax(1)
             
             correct = y_class[i, c_hat]
@@ -71,7 +90,7 @@ def hierarchy(cfg, ctx, runs, out):
             grid_rows.append(row)
 
     aucs = pd.DataFrame(auc_rows)
-    aucs["gap"] = aucs.auroc_members - aucs.auroc_sentence
+    aucs["gap"] = aucs.auroc_members - aucs.auroc_group_prompt
     aucs.to_csv(out / "hierarchy_auroc_per_seed.csv", index=False)
     aucs.drop(columns="dir").groupby(["run", "group"], sort=False).agg(["mean", "std"]).to_csv(out / "hierarchy_auroc.csv")
     pd.DataFrame(contrasts).to_csv(out / "hierarchy_gap_ci.csv", index=False)
