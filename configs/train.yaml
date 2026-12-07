@@ -74,7 +74,7 @@ eval:
     lor_con: ./output/training/CLIP_MERU/geometry/lorentz_ent0_selfattention_lr0.001_s*/*
     euc_full: ./output/training/CLIP_MERU/geometry/euclidean_ent0.2_selfattention_lr0.001_s*/*
     lor_full: ./output/training/CLIP_MERU/geometry/lorentz_ent0.2_selfattention_lr0.001_s*/*
-  contrasts: [[lor_full, euc_full], [lor_con, euc_con]]
+  contrasts: [[lor_full, euc_full], [lor_con, euc_con], [lor_full, lor_con], [euc_full, euc_con], [euc_con, sphere]]
                                         # differences measured with boostrap CI
   ablation_runs: [euc_con, euc_full, lor_full]      
                                         # hierarchy, complexity, fusion, spatial

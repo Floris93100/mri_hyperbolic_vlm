@@ -1,5 +1,8 @@
 job files only used for specifying logs output directory and GPU, all can be run with python pipeline.py or python main.py 
 
+python scripts/data_inspection/download_mrrate_meta.py
+python scripts/data_inspection/dataset_stats.py
+
 ```
 
 module load 2025
