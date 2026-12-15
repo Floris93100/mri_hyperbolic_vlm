@@ -1,7 +1,14 @@
-data/
+data/meta/metadata
+data/meta/pathology_labels
+data/meta/reports
+data/meta/splits.csv
+data/dataset
+data/embeddings
+data/models
+data/selection
 jobs/*
 logs/*
-notebooks/*
+notebooks/mri_hyperbolic_vlm.ipynb
 venv
 __pycache__/
 *.egg-info/

@@ -1,0 +1,36 @@
+{
+  "Neoplastic disease": [
+    "Metastatic malignant neoplasm to brain",
+    "Intracranial meningioma",
+    "Glioma",
+    "Pituitary adenoma",
+    "Schwannoma",
+    "Cavernous hemangioma",
+    "Lipoma of brain"
+  ],
+  "Cyst of central nervous system": [
+    "Arachnoid cyst",
+    "Cyst of pineal gland",
+    "Rathke's pouch cyst",
+    "Choroid plexus cyst"
+  ],
+  "Degenerative disease of the central nervous system": [
+    "Cerebral atrophy",
+    "Cerebellar degeneration",
+    "Demyelinating disease of central nervous system"
+  ],
+  "Intracranial hemorrhage": [
+    "Silent micro-hemorrhage of brain",
+    "Subdural intracranial hemorrhage",
+    "Cerebral hemorrhage"
+  ],
+  "Ischemic encephalopathy": [
+    "Lacunar infarct",
+    "Watershed infarct",
+    "Cerebral infarction"
+  ],
+  "Mastoiditis": [
+    "Chronic mastoiditis",
+    "Mastoiditis"
+  ]
+}
