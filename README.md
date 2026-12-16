@@ -8,7 +8,7 @@ All settings are [Hydra](https://hydra.cc) configs, so you can override any valu
 
 
 
-# Repository layout
+## Repository layout
 
 ```text
 mri_hyperbolic_vlm/
@@ -42,7 +42,7 @@ mri_hyperbolic_vlm/
 
 ---
 
-# Setup
+## Setup
 
 Create a virtual environment:
 
@@ -64,11 +64,11 @@ pip install -e .
 
 ---
 
-# Downloading and preprocessing
+## Downloading and preprocessing
 
 The pipeline downloads the MR-RATE volumes from Hugging Face in 28 batches (`00` to `27`). For each batch it selects one series per sequence type, encodes the series with the frozen image encoder, and deletes the raw downloads. Raw volumes are written to `paths.scratch_root`, which defaults to `/scratch-shared/$USER/mrrate`. If your machine has no such folder, add `paths.scratch_root=/path/with/space` to every `pipeline.py` command.
 
-## 1. Metadata
+### 1. Metadata
 
 Download the metadata, reports, labels and splits:
 
@@ -82,7 +82,7 @@ Optional: Compute the dataset statistics:
 python scripts/data_inspection/dataset_stats.py
 ```
 
-## 2. Optional: test on a small subset
+### 2. Optional: test on a small subset
 
 Download 200 studies of batch 14:
 
@@ -98,7 +98,7 @@ python pipeline.py step=encode batch=14
 
 **Note:** the download step saves its selection to `data/selection/14.csv` and reuses it on later runs. Delete that file after the test.
 
-## 3. Download, encode and clean up all batches
+### 3. Download, encode and clean up all batches
 
 These environment variables speed up Hugging Face downloads:
 
@@ -116,7 +116,7 @@ for b in $(seq -w 0 27); do
 done
 ```
 
-## 4. Quality filtering
+### 4. Quality filtering
 
 Run this once, after all batches are done. It writes the final dataset to `data/dataset/nnfoundation_vit/`:
 
@@ -126,7 +126,7 @@ python pipeline.py step=qc batch=all
 
 ---
 
-# Training
+## Training
 
 The tokenizer gives warnings when used from several worker processes. Turn off its parallelism before training:
 
@@ -134,19 +134,19 @@ The tokenizer gives warnings when used from several worker processes. Turn off i
 export TOKENIZERS_PARALLELISM=false
 ```
 
-## Test run
+### Test run
 
 ```bash
 python main.py model.geometry=lorentz optim.epochs=1
 ```
 
-## Monitoring
+### Monitoring
 
 ```bash
 tensorboard --logdir=./output/training
 ```
 
-## Pre-training baseline (evaluation before training)
+### Pre-training baseline (evaluation before training)
 
 ```bash
 for run in "sphere 0" "euclidean 0" "lorentz 0" "euclidean 0.2" "lorentz 0.2"; do
@@ -156,7 +156,7 @@ for run in "sphere 0" "euclidean 0" "lorentz 0" "euclidean 0.2" "lorentz 0.2"; d
 done
 ```
 
-## Learning-rate tuning
+### Learning-rate tuning
 
 ```bash
 for run in "sphere 0" "euclidean 0" "lorentz 0" "euclidean 0.2" "lorentz 0.2"; do
@@ -168,7 +168,7 @@ for run in "sphere 0" "euclidean 0" "lorentz 0" "euclidean 0.2" "lorentz 0.2"; d
 done
 ```
 
-## Fusion experiment
+### Fusion experiment
 
 ```bash
 for run in "euclidean 0.2" "lorentz 0.2"; do
@@ -182,7 +182,7 @@ for run in "euclidean 0.2" "lorentz 0.2"; do
 done
 ```
 
-## Geometry experiment
+### Geometry experiment
 
 ```bash
 for run in "sphere 0" "euclidean 0" "lorentz 0" "euclidean 0.2" "lorentz 0.2"; do
@@ -194,7 +194,7 @@ for run in "sphere 0" "euclidean 0" "lorentz 0" "euclidean 0.2" "lorentz 0.2"; d
 done
 ```
 
-## Dimensionality experiment
+### Dimensionality experiment
 
 ```bash
 for run in "sphere 0" "euclidean 0.2" "lorentz 0.2"; do
@@ -211,16 +211,16 @@ done
 
 ---
 
-# Evaluation
+## Evaluation
 
-## Main results and geometry audit
+### Main results and geometry audit
 
 ```bash
 python main.py mode=eval eval.split=test 'eval.analyses=[classification,bootstrap,geometry]' \
   hydra.run.dir="./output/results/CLIP_MERU/geometry"
 ```
 
-## Fusion
+### Fusion
 
 ```bash
 python main.py mode=eval eval.split=test 'eval.analyses=[classification]' \
@@ -234,7 +234,7 @@ python main.py mode=eval eval.split=test 'eval.analyses=[classification]' \
   +eval.runs.lor_selfatt='./output/training/CLIP_MERU/fusion/lorentz_ent0.2_selfattention_lr0.001_s*/*'
 ```
 
-## Dimensionality
+### Dimensionality
 
 ```bash
 python main.py mode=eval eval.split=test \
@@ -255,7 +255,7 @@ python main.py mode=eval eval.split=test \
   eval.contrasts='[[lor_d16, euc_d16], [lor_d32, euc_d32], [lor_d128, euc_d128], [lor_d512, euc_d512]]'
 ```
 
-## Further ablations (hierarchy, complexity, sequences, spatial)
+### Further ablations (hierarchy, complexity, sequences, spatial)
 
 ```bash
 python main.py mode=eval eval.split=val 'eval.analyses=[hierarchy,complexity,sequences,spatial]' \
@@ -264,7 +264,7 @@ python main.py mode=eval eval.split=val 'eval.analyses=[hierarchy,complexity,seq
 
 ---
 
-# Results notebook
+## Results notebook
 
 Once the training and evaluation commands above have finished, open the notebook to rebuild the tables and figures of the paper:
 
@@ -274,11 +274,11 @@ jupyter notebook notebooks/mri_hyperbolic_vlm_results.ipynb
 
 ---
 
-# Running with Slurm
+## Running with Slurm
 
 The job files in [`jobs/`](jobs/) only add Slurm resources (partition, GPU, time), a log directory, module loading and virtual-environment activation around the same `python` commands. Any extra arguments are passed on as Hydra overrides.
 
-## What to replace
+### What to replace
 
 | Plain Python | Slurm |
 |---|---|
@@ -288,7 +288,7 @@ The job files in [`jobs/`](jobs/) only add Slurm resources (partition, GPU, time
 
 For the pipeline jobs, the batch number comes from the array index, so do not pass `batch=`. Without Slurm, the same scripts also run with `bash`, taking the batch as their first argument, e.g. `bash jobs/encode.sh 14`.
 
-## Downloading and preprocessing complete dataset in parallel
+### Downloading and preprocessing complete dataset in parallel
 
 The `for` loop over batches becomes three array jobs. Each batch is encoded as soon as its download finishes, and cleaned up as soon as its encoding finishes:
 
@@ -298,7 +298,7 @@ e=$(sbatch --array=00-27 --parsable --dependency=aftercorr:$d jobs/encode.sh)
 sbatch --array=00-27 --dependency=aftercorr:$e jobs/cleanup.sh
 ```
 
-## Before submitting
+### Before submitting
 
 - **Cluster-specific lines:** change `#SBATCH --partition=…`, `--gpus`, `--time` and the `module load …` lines in each job file to match your cluster.
 - **Log folders:** Slurm does not create the folders named in `#SBATCH --output`. Create them first:
