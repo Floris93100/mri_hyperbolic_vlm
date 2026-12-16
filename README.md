@@ -2,7 +2,7 @@
 
 This repo contains the code to train CLIP-style vision-language models on 3D brain MRI and their radiology reports from [MR-RATE](https://github.com/forithmus/MR-RATE). It compares spherical, Euclidean and hyperbolic embedding spaces. Images are encoded once with a frozen nnFoundation ViT. The contrastive model is then trained on the cached embeddings.
 
-All commands below use plain `python`. To run them on a Slurm cluster, see [Running with Slurm](#running-with-slurm).
+All commands below use plain `python` and require `python >= 3.10`. To run them on a Slurm cluster, see [Running with Slurm](#running-with-slurm).
 
 All settings are [Hydra](https://hydra.cc) configs, so you can override any value on the command line, for example `model.geometry=lorentz optim.lr=1e-3`.
 
@@ -96,6 +96,12 @@ Encode them (needs a GPU):
 python pipeline.py step=encode batch=14
 ```
 
+Cleanup:
+
+```bash
+python pipeline.py step=cleanup batch=14
+```
+
 **Note:** the download step saves its selection to `data/selection/14.csv` and reuses it on later runs. Delete that file after the test.
 
 ### 3. Download, encode and clean up all batches
@@ -118,7 +124,7 @@ done
 
 ### 4. Quality filtering
 
-Run this once, after all batches are done. It writes the final dataset to `data/dataset/nnfoundation_vit/`:
+Run this once, after all batches are encoded and the cleanup step has finished. It writes the final dataset to `data/dataset/nnfoundation_vit/`:
 
 ```bash
 python pipeline.py step=qc batch=all
