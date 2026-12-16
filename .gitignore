@@ -22,3 +22,7 @@ emissions/
 scripts/data_viewing/
 scripts/train_tests/
 figures/
+!jobs/cleanup.sh
+!jobs/download.sh
+!jobs/encode.sh
+!jobs/train.sh
