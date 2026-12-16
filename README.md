@@ -26,7 +26,7 @@ mri_hyperbolic_vlm/
 │   ├── encoders.py            # frozen image encoder and embedding pooling
 │   ├── qc.py                  # quality control and dataset assembly
 │   ├── dataset.py             # training dataset
-│   ├── model.py               # image/text towers and sequence fusion
+│   ├── model.py               # image/text encoders and sequence fusion
 │   ├── geometry.py            # sphere, Euclidean and Lorentz operations
 │   ├── losses.py              # contrastive and entailment losses
 │   ├── metrics.py             # evaluation metrics
@@ -34,7 +34,7 @@ mri_hyperbolic_vlm/
 ├── scripts/data_inspection/   # metadata download and dataset statistics
 ├── jobs/                      # Slurm job files (wrap the python commands below)
 ├── notebooks/
-│   └── mri_hyperbolic_vlm_results.ipynb   # tables and figures of the paper
+│   └── mri_hyperbolic_vlm_results.ipynb   # tables of the paper
 ├── data/                      # created by the pipeline: metadata, selections, embeddings, dataset
 └── output/                    # created at runtime: training runs, evaluation results, Hydra logs
 ```

@@ -1,3 +1,5 @@
+### qc.py: quality control and dataset assembly ###
+
 from pathlib import Path
 
 import h5py

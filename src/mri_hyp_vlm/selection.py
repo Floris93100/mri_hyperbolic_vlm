@@ -1,3 +1,5 @@
+### selection.py: per-study series selection (T1w, T2w, FLAIR, SWI, T1wC) ###
+
 import numpy as np
 import pandas as pd
 

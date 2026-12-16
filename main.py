@@ -1,3 +1,5 @@
+### main.py: entry point for training and evaluation (Hydra, configs/train.yaml) ###
+
 import os
 import hydra
 

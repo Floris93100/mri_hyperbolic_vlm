@@ -1,3 +1,5 @@
+### data.py: metadata loading, downloading, volume loading ###
+
 import gzip
 import time
 import zipfile

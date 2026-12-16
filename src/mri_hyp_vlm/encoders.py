@@ -1,3 +1,5 @@
+### encoders.py: frozen image encoder and embedding pooling ###
+
 import os
 import numpy as np
 import torch

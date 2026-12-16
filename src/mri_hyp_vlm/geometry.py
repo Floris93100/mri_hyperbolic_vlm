@@ -1,3 +1,5 @@
+### geometry.py: sphere, Euclidean and Lorentz operations ###
+
 import math
 import torch
 import torch.nn.functional as F

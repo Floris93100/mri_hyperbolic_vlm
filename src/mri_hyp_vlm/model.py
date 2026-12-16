@@ -1,3 +1,5 @@
+### model.py: image/text encoders and sequence fusion ###
+
 import torch
 import torch.nn as nn
 import math

@@ -1,6 +1,4 @@
-"""
-select --> download --> encode --> cleanup 
-"""
+### pipeline.py: data pipeline: select --> download --> encode --> cleanup --> qc (configs/pipeline.yaml) ###
 
 import hashlib
 import os

@@ -1,3 +1,5 @@
+### train.py: training loop ###
+
 import json
 import math
 import random
